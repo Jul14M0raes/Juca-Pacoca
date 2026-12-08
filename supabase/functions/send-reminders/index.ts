@@ -3,6 +3,16 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
 webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT')!, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
+// Só serviços de push reais: https e nome de domínio (nada de IP ou localhost).
+function safeEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && u.hostname.includes('.') && !/^[\d.]+$|:|^localhost$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 Deno.serve(async (req) => {
@@ -18,6 +28,7 @@ Deno.serve(async (req) => {
   for (const r of due ?? []) {
     const { data: subs } = await db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', r.user_id);
     for (const s of subs ?? []) {
+      if (!safeEndpoint(s.endpoint)) continue;
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

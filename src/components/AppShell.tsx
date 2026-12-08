@@ -20,26 +20,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // Sem sessão, vai para /login. A sessão fica guardada no aparelho (funciona sem internet).
   useEffect(() => {
-    // Ao abrir o app (já com sessão): liga o service worker e refaz os avisos.
-  useEffect(() => {
-    if (!ready) return;
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-    syncSoon();
-  }, [ready]);
-
-  if (path === '/login') return;
+    if (path === '/login') return;
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) setReady(true);
       else router.replace('/login');
     });
   }, [path, router]);
 
-  // Ao abrir o app (já com sessão): liga o service worker e refaz os avisos.
+  // Service worker em qualquer tela (o app abre sem internet); avisos só com sessão.
   useEffect(() => {
-    if (!ready) return;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-    syncSoon();
-  }, [ready]);
+  }, []);
+  useEffect(() => { if (ready) syncSoon(); }, [ready]);
 
   if (path === '/login') return <main className="main">{children}</main>;
 
