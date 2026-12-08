@@ -19,3 +19,9 @@ npm test        # testes das regras de datas
    select vault.create_secret('<CRON_SECRET do .env.functions.local>', 'cron_secret');
    ```
 5. `npx supabase db push --remote` (aplica a busca e o agendamento a cada minuto).
+
+## Fase 2 (dinheiro, certificados, compartilhar)
+
+- `npx supabase db push --remote` também cria as tabelas da fase 2 e o bucket privado `certificados`.
+- **Compartilhar do Android:** só aparece na lista de apps depois que o Juca estiver publicado (HTTPS, ex.: Vercel) e instalado na tela inicial.
+- **Revisão semanal:** aviso todo domingo às 18:00 para esvaziar "Sem lista ainda".
