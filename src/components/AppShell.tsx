@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { syncSoon } from '@/lib/db';
+import { canEnter } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 const ITEMS = [
   { href: '/', label: 'Início', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
@@ -21,8 +23,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Sem sessão, vai para /login. A sessão fica guardada no aparelho (funciona sem internet).
   useEffect(() => {
     if (path === '/login') return;
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) setReady(true);
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (canEnter(!!data.session, isAuthRetryableFetchError(error), navigator.onLine)) setReady(true);
       else router.replace('/login');
     });
   }, [path, router]);

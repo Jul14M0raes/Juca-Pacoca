@@ -5,7 +5,7 @@ import { EventForm } from '@/components/EventForm';
 import { ListPicker } from '@/components/ListPicker';
 import { Pills } from '@/components/Pills';
 import { TaskForm } from '@/components/TaskForm';
-import { flushCaptures } from '@/lib/capture';
+import { flushCaptures, titleWithUrl } from '@/lib/capture';
 import { deleteInbox, listInbox, saveAccount, saveEvent, saveLink, saveNote, saveTask, sendCapture } from '@/lib/db';
 import type { InboxItem } from '@/lib/types';
 
@@ -15,6 +15,8 @@ export default function Caixa() {
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const [kind, setKind] = useState<Kind>('tarefa');
   const [error, setError] = useState('');
+  // Id do item já gravado como outra coisa mas ainda não tirado da caixa (falhou só o apagar).
+  const [savedId, setSavedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     await flushCaptures(sendCapture).catch(() => 0);
@@ -30,12 +32,16 @@ export default function Caixa() {
     if (!item) return;
     setError('');
     try {
-      await save();
+      if (savedId !== item.id) await save();
+      setSavedId(item.id);
       await deleteInbox(item.id);
+      setSavedId(null);
       setItems((xs) => xs!.slice(1));
       setKind('tarefa');
     } catch {
-      setError('Não salvou. Confira a conexão e tente de novo.');
+      setError(savedId === item.id
+        ? 'Já foi salvo, mas não saiu da caixa. Toque de novo para tirar daqui.'
+        : 'Não salvou. Confira a conexão e tente de novo.');
     }
   }
 
@@ -58,11 +64,12 @@ export default function Caixa() {
           { value: 'link', label: 'Link' }, { value: 'anotacao', label: 'Anotação' }, { value: 'conta', label: 'Conta' },
         ]} />
 
-        {kind === 'tarefa' && <TaskForm initial={{ title: item.text }} onSave={(t) => convert(() => saveTask(t))} />}
-        {kind === 'evento' && <EventForm initial={{ title: item.text }} onSave={(e) => convert(() => saveEvent(e))} />}
+        {savedId === item.id && <button type="button" className="btn btn-primary" onClick={() => convert(async () => {})}>Tirar da caixa</button>}
+        {kind === 'tarefa' && <TaskForm initial={{ title: titleWithUrl(item) }} onSave={(t) => convert(() => saveTask(t))} />}
+        {kind === 'evento' && <EventForm initial={{ title: titleWithUrl(item) }} onSave={(e) => convert(() => saveEvent(e))} />}
         {kind === 'rotina' && (
           <Link className="btn btn-primary row" style={{ justifyContent: 'center' }}
-            href={`/rotinas/nova?inbox=${item.id}&title=${encodeURIComponent(item.text)}`}>Montar rotina</Link>
+            href={`/rotinas/nova?inbox=${item.id}&title=${encodeURIComponent(titleWithUrl(item))}`}>Montar rotina</Link>
         )}
         {kind === 'link' && <LinkForm item={item} onSave={(l) => convert(() => saveLink(l))} />}
         {kind === 'anotacao' && <NoteForm item={item} onSave={(n) => convert(() => saveNote(n))} />}

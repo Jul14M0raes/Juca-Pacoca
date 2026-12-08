@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { ListPicker } from '@/components/ListPicker';
 import { Pills } from '@/components/Pills';
 import { longDate, todayISO } from '@/lib/dates';
-import { deleteInbox, getRoutine, saveRoutine } from '@/lib/db';
+import { deleteInbox, deleteRoutine, getRoutine, saveRoutine } from '@/lib/db';
 import { routineEndDate } from '@/lib/routine';
 import type { Routine } from '@/lib/types';
 
@@ -42,7 +42,9 @@ function NovaRotina() {
     setBusy(true);
     try {
       const { id: rid, ...rest } = r;
-      await saveRoutine(rid ? r : rest);
+      const saved = await saveRoutine(rid ? r : rest);
+      // Se só o apagar da caixa falhar, tentar de novo atualiza esta rotina em vez de criar outra.
+      set({ id: saved.id });
       if (inboxId) await deleteInbox(inboxId);
       router.push(inboxId ? '/caixa' : '/agenda');
     } catch {
@@ -93,6 +95,12 @@ function NovaRotina() {
 
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       <button className="btn btn-primary" disabled={busy}>Salvar rotina</button>
+      {id && (
+        <button type="button" className="btn" onClick={async () => {
+          if (!confirm('Apagar esta rotina e todas as sessões dela?')) return;
+          try { await deleteRoutine(id); router.push('/agenda'); } catch { setError('Não deu para apagar. Confira a conexão.'); }
+        }}>Apagar rotina</button>
+      )}
     </form>
   );
 }

@@ -37,6 +37,7 @@ function Agenda() {
   const [filter, setFilter] = useState<Filter>('tudo');
   const [editing, setEditing] = useState<Partial<EventItem> | null>(null);
   const [session, setSession] = useState<AgendaItem | null>(null);
+  const [moveTo, setMoveTo] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(() => loadAgendaData().then(setData).catch(() => setError('Sem conexão e nada salvo no aparelho ainda.')), []);
@@ -60,7 +61,7 @@ function Agenda() {
     data!.exceptions.find((e) => e.routine_id === s.id && e.new_date === s.date)?.original_date ?? s.date;
 
   function tap(item: AgendaItem) {
-    setSession(null); setEditing(null);
+    setSession(null); setEditing(null); setMoveTo('');
     if (item.kind === 'routine') setSession(item);
     if (item.kind === 'event') setEditing(data!.events.find((e) => e.id === item.id) ?? null);
   }
@@ -130,9 +131,13 @@ function Agenda() {
               </button>
               <label className="field">
                 <span>Remarcar para</span>
-                <input className="input" type="date" onChange={(e) => e.target.value && run(() =>
-                  saveRoutineException({ routine_id: session.id, original_date: originalDate(session), new_date: e.target.value }))} />
+                <input className="input" type="date" min={today} value={moveTo} onChange={(e) => setMoveTo(e.target.value)} />
               </label>
+              {/* Só grava no botão: digitar o ano passa por datas como 0002-12-10. */}
+              <button type="button" className="btn btn-primary" disabled={!moveTo || moveTo < today} onClick={() => run(() =>
+                saveRoutineException({ routine_id: session.id, original_date: originalDate(session), new_date: moveTo }))}>
+                Remarcar
+              </button>
               <Link className="btn row" href={`/rotinas/nova?id=${session.id}`}>Editar rotina</Link>
             </div>
           )}

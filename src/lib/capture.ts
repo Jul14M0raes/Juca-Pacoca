@@ -1,4 +1,4 @@
-import { get, set } from 'idb-keyval';
+import { get, update } from 'idb-keyval';
 
 // Fila de anotações no IndexedDB: o que foi anotado sem internet sobe depois, uma vez só
 // (client_id é único na tabela inbox).
@@ -18,11 +18,12 @@ export async function pendingCaptures(): Promise<QueuedCapture[]> {
 
 export async function enqueueCapture(raw: string): Promise<QueuedCapture> {
   const c: QueuedCapture = { client_id: crypto.randomUUID(), ...splitCapture(raw), created_at: new Date().toISOString() };
-  await set(KEY, [...(await pendingCaptures()), c]);
+  // update() lê e grava numa transação só: anotar no meio de um envio não apaga nada.
+  await update<QueuedCapture[]>(KEY, (q) => [...(q ?? []), c]);
   return c;
 }
 
-// ponytail: sem trava entre abas; duas abas enviando juntas são seguras porque o upsert ignora duplicatas.
+// Duas abas enviando juntas são seguras: o upsert ignora duplicatas.
 export async function flushCaptures(send: (c: QueuedCapture) => Promise<void>): Promise<number> {
   let sent = 0;
   for (const c of await pendingCaptures()) {
@@ -31,9 +32,14 @@ export async function flushCaptures(send: (c: QueuedCapture) => Promise<void>): 
     } catch {
       break;
     }
-    // Remove só depois de enviar; relê a fila para não apagar o que entrou no meio tempo.
-    await set(KEY, (await pendingCaptures()).filter((p) => p.client_id !== c.client_id));
+    // Remove só depois de enviar.
+    await update<QueuedCapture[]>(KEY, (q) => (q ?? []).filter((p) => p.client_id !== c.client_id));
     sent++;
   }
   return sent;
+}
+
+// Ao virar tarefa, evento ou rotina o link não tem campo próprio: vai junto no título.
+export function titleWithUrl(item: { text: string; url: string | null }): string {
+  return item.url && item.url !== item.text ? `${item.text} ${item.url}` : item.text;
 }

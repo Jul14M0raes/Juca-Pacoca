@@ -2,10 +2,11 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ItemRow } from '@/components/ItemRow';
+import { TaskForm } from '@/components/TaskForm';
 import { buildDays, overdueTasks } from '@/lib/agenda';
 import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
 import { longDate, shortDate, todayISO } from '@/lib/dates';
-import { completeTask, countInbox, listLists, loadAgendaData, sendCapture } from '@/lib/db';
+import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, saveTask, sendCapture } from '@/lib/db';
 import { enablePush, pushSupported } from '@/lib/push';
 import type { AgendaData, AgendaItem, Task } from '@/lib/types';
 
@@ -17,6 +18,8 @@ export default function Home() {
   const [listNames, setListNames] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [askPush, setAskPush] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
+
 
   const loadAgenda = useCallback(async () => {
     try {
@@ -43,11 +46,30 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setToday(todayISO());
     setAskPush(pushSupported() && Notification.permission !== 'granted');
+    // Com permissão já dada, regrava a assinatura: o navegador pode ter trocado o endereço.
+    if (pushSupported() && Notification.permission === 'granted') enablePush().catch(() => {});
     sync();
     loadAgenda();
+    // O app volta do segundo plano no dia seguinte: recalcula "hoje" e recarrega.
+    const resume = () => {
+      if (document.visibilityState !== 'visible') return;
+      setToday(todayISO());
+      sync();
+      loadAgenda();
+    };
     window.addEventListener('online', sync);
-    return () => window.removeEventListener('online', sync);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', resume);
+    };
   }, [sync, loadAgenda]);
+
+  // Editar ou apagar uma tarefa; o formulário só fecha se gravou.
+  async function change(fn: () => Promise<unknown>) {
+    setError('');
+    try { await fn(); setEditing(null); await loadAgenda(); } catch { setError('Não salvou. Confira a conexão e tente de novo.'); }
+  }
 
   async function turnOnPush() {
     try {
@@ -73,7 +95,8 @@ export default function Home() {
     return (
       <ItemRow key={`${item.kind}:${item.id}:${item.date}`} item={item}
         listName={item.list_id ? listNames[item.list_id] : undefined}
-        onComplete={task ? () => complete(task) : undefined} />
+        onComplete={task ? () => complete(task) : undefined}
+        onOpen={task ? () => setEditing(task) : undefined} />
     );
   };
   const overdue = today && data ? overdueTasks(today, data.tasks) : [];
@@ -109,6 +132,17 @@ export default function Home() {
       )}
 
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+
+      {editing && (
+        <div className="card" style={{ display: 'grid', gap: 12, marginTop: 16 }}>
+          <TaskForm key={editing.id} initial={editing} onSave={(t) => change(() => saveTask(t))} />
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setEditing(null)}>Cancelar</button>
+            <button type="button" className="btn" style={{ marginLeft: 'auto' }}
+              onClick={() => confirm('Apagar esta tarefa?') && change(() => deleteTask(editing.id))}>Apagar tarefa</button>
+          </div>
+        </div>
+      )}
 
       {overdue.length > 0 && (
         <section className="day" style={{ marginTop: 20 }}>
