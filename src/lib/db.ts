@@ -53,7 +53,7 @@ export async function getRoutine(id: string): Promise<Routine | null> {
 }
 
 const AGENDA_CACHE = 'juca:agenda';
-const BILL = 'id, name, due_day, amount, remind_days, active';
+const BILL = 'id, name, due_day, amount, remind_days, active, created_at';
 const SUB = 'id, name, amount, yearly, start_date, active, remind_days';
 
 // Tudo que a agenda precisa. Sem internet, devolve a última versão salva no aparelho.
@@ -175,14 +175,21 @@ export async function saveCertificate(c: Partial<Certificate>, file: File | null
     file_path = `${data.session!.user.id}/${crypto.randomUUID()}-${safe}`;
     check(await supabase.storage.from('certificados').upload(file_path, file));
   }
-  const saved = await save<Certificate>('certificates', { ...c, file_path });
+  let saved: Certificate;
+  try {
+    saved = await save<Certificate>('certificates', { ...c, file_path });
+  } catch (e) {
+    // Sem a linha, o arquivo novo ficaria perdido no Storage.
+    if (file) await supabase.storage.from('certificados').remove([file_path!]);
+    throw e;
+  }
   // Arquivo trocado: o antigo sai depois que o novo foi gravado.
   if (file && c.file_path) await supabase.storage.from('certificados').remove([c.file_path]);
   return saved;
 }
 export async function deleteCertificate(c: Certificate): Promise<void> {
   await remove('certificates', c.id);
-  if (c.file_path) await supabase.storage.from('certificados').remove([c.file_path]);
+  if (c.file_path) check(await supabase.storage.from('certificados').remove([c.file_path]));
 }
 // Link temporário (1 hora) para abrir o arquivo privado.
 export async function certificateUrl(path: string): Promise<string> {

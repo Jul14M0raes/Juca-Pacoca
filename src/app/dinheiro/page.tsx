@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Pills } from '@/components/Pills';
+import { overdueBills } from '@/lib/agenda';
 import { fromISO, monthName, todayISO } from '@/lib/dates';
 import { deleteBill, deleteSubscription, loadAgendaData, payBill, saveBill, saveSubscription, unpayBill } from '@/lib/db';
 import { amountText, askAmount, billDueDate, billsSummary, brl, monthlyCost, parseBRL, paymentOf } from '@/lib/money';
@@ -13,7 +14,8 @@ const REMIND = [
 ];
 
 export default function Dinheiro() {
-  const today = todayISO();
+  // A data vem do aparelho, nunca do build (a página é pré-renderizada).
+  const [today, setToday] = useState<string | null>(null);
   const [data, setData] = useState<AgendaData | null>(null);
   const [tab, setTab] = useState<Tab>('contas');
   const [bill, setBill] = useState<Partial<Bill> | null>(null);
@@ -24,18 +26,28 @@ export default function Dinheiro() {
   const [whatIf, setWhatIf] = useState('');
 
   const load = useCallback(() => loadAgendaData().then(setData).catch(() => setError('Sem conexão e nada salvo no aparelho ainda.')), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data do aparelho só existe no navegador
+    setToday(todayISO());
+    load();
+    // Voltou do segundo plano noutro dia (ou noutro mês): recalcula.
+    const resume = () => { if (document.visibilityState === 'visible') setToday(todayISO()); };
+    document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [load]);
 
   const run = async (fn: () => Promise<unknown>) => {
     setError('');
     try { await fn(); setBill(null); setSub(null); await load(); } catch { setError('Não salvou. Confira a conexão e tente de novo.'); }
   };
 
+  if (!today) return <h1>Dinheiro</h1>;
   const y = fromISO(today).getFullYear(), m = fromISO(today).getMonth() + 1;
   const bills = data?.bills ?? [];
   const payments = data?.payments ?? [];
   const subs = data?.subscriptions ?? [];
   const sum = billsSummary(bills, payments, y, m);
+  const late = new Set(data ? overdueBills(today, data).map((b) => b.id) : []);
 
   const real = monthlyCost(subs);
   const simulated = monthlyCost(subs.filter((s) => !off.includes(s.id))) + (parseBRL(whatIf) ?? 0);
@@ -43,7 +55,7 @@ export default function Dinheiro() {
 
   function pay(b: Bill) {
     const amount = askAmount(b);
-    if (amount !== undefined) run(() => payBill(b.id, today, amount));
+    if (amount !== undefined) run(() => payBill(b.id, today!, amount));
   }
 
   return (
@@ -69,15 +81,15 @@ export default function Dinheiro() {
           {bills.map((b) => {
             const due = billDueDate(b, y, m);
             const paid = paymentOf(b, payments, due);
-            const late = !paid && b.active && due < today;
+            const isLate = late.has(b.id);
             const info = !b.active ? 'pausada'
               : paid ? `paga${paid.amount !== null ? ` · ${brl(paid.amount)}` : ''}`
-              : `${late ? 'venceu' : 'vence'} dia ${fromISO(due).getDate()} · ${b.amount !== null ? brl(b.amount) : 'valor varia'}`;
+              : `${isLate ? 'venceu' : 'vence'} dia ${fromISO(due).getDate()} · ${b.amount !== null ? brl(b.amount) : 'valor varia'}`;
             return (
               <div key={b.id} className="card row">
                 <button type="button" className="plain" style={{ flex: 1, minWidth: 0 }} onClick={() => { setSub(null); setBill(b); }} aria-label={`Editar ${b.name}`}>
                   <div>{b.name}</div>
-                  <div className="sub" style={late ? { color: 'var(--danger)' } : undefined}>{info}</div>
+                  <div className="sub" style={isLate ? { color: 'var(--danger)' } : undefined}>{info}</div>
                 </button>
                 {b.active && (paid
                   ? <button type="button" className="btn" onClick={() => run(() => unpayBill(b.id, due))}>Desfazer</button>

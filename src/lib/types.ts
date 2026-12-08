@@ -53,7 +53,7 @@ export type Note = { id: string; list_id: string; title: string; body: string };
 export type Account = { id: string; service: string; url: string | null; login: string | null; note: string | null };
 
 // Fase 2: dinheiro e certificados. amount null = valor varia (perguntado ao pagar).
-export type Bill = { id: string; name: string; due_day: number; amount: number | null; remind_days: number | null; active: boolean };
+export type Bill = { id: string; name: string; due_day: number; amount: number | null; remind_days: number | null; active: boolean; created_at?: string };
 export type BillPayment = { bill_id: string; month: string; amount: number | null }; // month = 'YYYY-MM-01'
 // start_date ancora o dia (e, se anual, o mês) da cobrança.
 export type Subscription = { id: string; name: string; amount: number; yearly: boolean; start_date: string; active: boolean; remind_days: number | null };

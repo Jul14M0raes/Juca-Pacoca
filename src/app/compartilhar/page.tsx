@@ -16,9 +16,10 @@ function Compartilhar() {
   const [busy, setBusy] = useState(false);
 
   // Muitos apps mandam o link dentro do texto; partes repetidas entram uma vez.
-  const parts: string[] = [];
+  let parts: string[] = [];
   for (const p of ['title', 'text', 'url'].map((k) => params.get(k)?.trim()).filter(Boolean) as string[]) {
-    if (!parts.some((x) => x.includes(p))) parts.push(p);
+    if (parts.some((x) => x.includes(p))) continue;
+    parts = [...parts.filter((x) => !p.includes(x)), p];
   }
   const text = parts.join(' ');
 

@@ -45,7 +45,7 @@ create table certificates (
   name text not null,
   institution text,
   date date not null,
-  hours numeric(6,1),
+  hours numeric(6,2),
   file_path text -- caminho no bucket "certificados": <user_id>/<arquivo>
 );
 

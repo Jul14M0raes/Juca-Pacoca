@@ -63,7 +63,12 @@ export function buildDays(today: string, n: number, data: AgendaData): Day[] {
 export function overdueBills(today: string, data: AgendaData): AgendaItem[] {
   const y = +today.slice(0, 4), m = +today.slice(5, 7);
   return (data.bills ?? [])
-    .filter((b) => b.active && billDueDate(b, y, m) < today && !paymentOf(b, data.payments ?? [], today))
+    .filter((b) => {
+      const due = billDueDate(b, y, m);
+      // Cadastrada depois do vencimento deste mês: começa a contar no mês que vem.
+      const created = b.created_at ? toISO(new Date(b.created_at)) : '';
+      return b.active && due < today && created <= due && !paymentOf(b, data.payments ?? [], today);
+    })
     .map((b) => billItem(b, billDueDate(b, y, m), data));
 }
 

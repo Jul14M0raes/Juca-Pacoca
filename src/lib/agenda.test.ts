@@ -54,6 +54,8 @@ describe('agenda', () => {
     const data = { tasks: [], events: [], routines: [], exceptions: [], bills: [luz], payments: [] };
     expect(overdueBills('2026-12-08', data).map((i) => [i.id, i.date])).toEqual([['luz', '2026-12-05']]);
     expect(overdueBills('2026-12-04', data)).toEqual([]);
+    // Cadastrada no dia 8 com vencimento no dia 5: este mês já passou, não está atrasada.
+    expect(overdueBills('2026-12-08', { ...data, bills: [{ ...luz, created_at: new Date(2026, 11, 8, 10).toISOString() }] })).toEqual([]);
     expect(overdueBills('2026-12-08', { ...data, payments: [{ bill_id: 'luz', month: '2026-12-01', amount: 100 }] })).toEqual([]);
   });
 });

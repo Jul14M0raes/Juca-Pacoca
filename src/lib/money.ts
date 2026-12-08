@@ -51,7 +51,8 @@ export function billsSummary(bills: Bill[], payments: BillPayment[], y: number, 
 // "1.234,56", "R$ 89,9" ou "120" → número; vazio ou sem número → null.
 export function parseBRL(text: string): number | null {
   let t = text.replace(/[^\d.,]/g, '');
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  // Vírgula é decimal; sem vírgula, pontos em grupos de 3 ("1.500") são milhar.
+  if (t.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
   const n = parseFloat(t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }

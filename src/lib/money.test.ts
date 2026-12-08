@@ -47,6 +47,9 @@ describe('money', () => {
     expect(parseBRL('1.234,56')).toBe(1234.56);
     expect(parseBRL('R$ 89,9')).toBe(89.9);
     expect(parseBRL('120')).toBe(120);
+    expect(parseBRL('1.500')).toBe(1500);
+    expect(parseBRL('2.350.000')).toBe(2350000);
+    expect(parseBRL('89.90')).toBe(89.9);
     expect(parseBRL('abc')).toBeNull();
     expect(parseBRL('')).toBeNull();
   });
