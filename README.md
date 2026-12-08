@@ -18,4 +18,4 @@ npm test        # testes das regras de datas
    select vault.create_secret('https://wyzuykyuzwohyuzjlsiy.supabase.co/functions/v1/send-reminders', 'send_reminders_url');
    select vault.create_secret('<CRON_SECRET do .env.functions.local>', 'cron_secret');
    ```
-5. `npx supabase db push` (aplica a busca e o agendamento a cada minuto).
+5. `npx supabase db push --remote` (aplica a busca e o agendamento a cada minuto).

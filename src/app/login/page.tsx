@@ -1,29 +1,39 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
+// O Supabase exige e-mail; o usuário vira um e-mail interno (julita → julita@juca.app).
+const toEmail = (user: string) => `${user.trim().toLowerCase()}@juca.app`;
+
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const router = useRouter();
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'error'>('idle');
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     setStatus('sending');
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } });
-    setStatus(error ? 'error' : 'sent');
+    const { error } = await supabase.auth.signInWithPassword({ email: toEmail(user), password });
+    if (error) setStatus('error');
+    else router.replace('/');
   }
 
   return (
     <form onSubmit={send} style={{ maxWidth: 380, margin: '15vh auto 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <h1>Juca Paçoca</h1>
       <label className="field">
-        <span>Seu e-mail</span>
-        <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+        <span>Usuário</span>
+        <input className="input" required value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" />
       </label>
-      <button className="btn btn-primary" disabled={status === 'sending'}>Entrar com link no e-mail</button>
-      {status === 'sent' && <p className="muted">Confira seu e-mail e toque no link para entrar.</p>}
-      {status === 'error' && <p style={{ color: 'var(--danger)' }}>Não deu para enviar o link. Tente de novo em instantes.</p>}
+      <label className="field">
+        <span>Senha</span>
+        <input className="input" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      </label>
+      <button className="btn btn-primary" disabled={status === 'sending'}>Entrar</button>
+      {status === 'error' && <p style={{ color: 'var(--danger)' }}>Usuário ou senha incorretos.</p>}
     </form>
   );
 }
