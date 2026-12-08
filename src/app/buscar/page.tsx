@@ -6,6 +6,7 @@ import { search, type SearchResult } from '@/lib/db';
 const GROUPS: { kind: SearchResult['kind']; label: string }[] = [
   { kind: 'conta', label: 'Contas' }, { kind: 'tarefa', label: 'Tarefas' }, { kind: 'evento', label: 'Eventos' },
   { kind: 'rotina', label: 'Rotinas' }, { kind: 'link', label: 'Links' }, { kind: 'anotacao', label: 'Anotações' },
+  { kind: 'conta_pagar', label: 'Contas a pagar' }, { kind: 'assinatura', label: 'Assinaturas' }, { kind: 'certificado', label: 'Certificados' },
   { kind: 'lista', label: 'Listas' }, { kind: 'caixa', label: 'Sem lista ainda' },
 ];
 
@@ -16,6 +17,8 @@ function hrefOf(r: SearchResult): string {
     case 'evento': return `/agenda?date=${r.subtitle}`;
     case 'rotina': return `/rotinas/nova?id=${r.id}`;
     case 'caixa': return '/caixa';
+    case 'conta_pagar': case 'assinatura': return '/dinheiro';
+    case 'certificado': return '/certificados';
     default: return r.list_id ? `/listas/${r.list_id}` : '/';
   }
 }

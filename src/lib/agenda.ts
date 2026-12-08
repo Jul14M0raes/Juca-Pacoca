@@ -1,6 +1,7 @@
 import { addDaysISO, dayLabel, daysInMonth, toISO, weekdayOf } from './dates';
+import { billDueDate, brl, paymentOf, subscriptionOccursOn } from './money';
 import { routineSessions } from './routine';
-import type { AgendaData, AgendaItem, Day, EventItem, Task } from './types';
+import type { AgendaData, AgendaItem, Bill, Day, EventItem, Task } from './types';
 
 export function eventOccursOn(e: EventItem, date: string): boolean {
   if (e.date === date) return true;
@@ -30,15 +31,40 @@ export function itemsOn(date: string, data: AgendaData): AgendaItem[] {
       items.push({ kind: 'routine', id: r.id, title: s.title, time: s.time, list_id: s.list_id, subtitle, date });
     }
   }
+  for (const b of data.bills ?? []) {
+    if (!b.active || billDueDate(b, +date.slice(0, 4), +date.slice(5, 7)) !== date) continue;
+    items.push(billItem(b, date, data));
+  }
+  for (const s of data.subscriptions ?? []) {
+    if (subscriptionOccursOn(s, date)) {
+      items.push({ kind: 'subscription', id: s.id, title: s.name, time: null, list_id: null, subtitle: `${brl(s.amount)} · renovação`, date });
+    }
+  }
   // Com hora primeiro, em ordem de hora; sem hora no fim (sort é estável).
   return items.sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
 }
 
+function billItem(b: Bill, date: string, data: AgendaData): AgendaItem {
+  const paid = paymentOf(b, data.payments ?? [], date);
+  const subtitle = paid ? `paga${paid.amount !== null ? ` · ${brl(paid.amount)}` : ''}` : b.amount !== null ? brl(b.amount) : 'valor varia';
+  return { kind: 'bill', id: b.id, title: b.name, time: null, list_id: null, subtitle, date };
+}
+
+// Próximos dias do Início: assinatura só aparece na Agenda.
 export function buildDays(today: string, n: number, data: AgendaData): Day[] {
   return Array.from({ length: n }, (_, i) => {
     const date = addDaysISO(today, i);
-    return { date, label: dayLabel(date, today), items: itemsOn(date, data) };
+    return { date, label: dayLabel(date, today), items: itemsOn(date, data).filter((it) => it.kind !== 'subscription') };
   });
+}
+
+// Contas deste mês que já venceram e não foram pagas.
+// ponytail: só o mês atual; meses anteriores esquecidos não voltam como atrasados.
+export function overdueBills(today: string, data: AgendaData): AgendaItem[] {
+  const y = +today.slice(0, 4), m = +today.slice(5, 7);
+  return (data.bills ?? [])
+    .filter((b) => b.active && billDueDate(b, y, m) < today && !paymentOf(b, data.payments ?? [], today))
+    .map((b) => billItem(b, billDueDate(b, y, m), data));
 }
 
 export function overdueTasks(today: string, tasks: Task[]): Task[] {

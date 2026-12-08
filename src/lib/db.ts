@@ -1,8 +1,9 @@
 import type { QueuedCapture } from './capture';
 import { hhmm } from './dates';
 import { nextDueDate } from './recurrence';
+import { monthKey } from './money';
 import { computeReminders } from './reminders';
-import type { Account, AgendaData, EventItem, InboxItem, LinkItem, List, Note, Routine, RoutineException, Task } from './types';
+import type { Account, AgendaData, Bill, Certificate, EventItem, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -52,21 +53,26 @@ export async function getRoutine(id: string): Promise<Routine | null> {
 }
 
 const AGENDA_CACHE = 'juca:agenda';
+const BILL = 'id, name, due_day, amount, remind_days, active';
+const SUB = 'id, name, amount, yearly, start_date, active, remind_days';
 
 // Tudo que a agenda precisa. Sem internet, devolve a última versão salva no aparelho.
 export async function loadAgendaData(): Promise<AgendaData> {
   try {
-    const [tasks, events, routines, exceptions] = await Promise.all([
+    const [tasks, events, routines, exceptions, bills, subscriptions, payments] = await Promise.all([
       supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes').is('done_at', null),
       supabase.from('events').select('id, list_id, title, date, time, yearly, category, subject, remind_minutes'),
       supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes'),
       supabase.from('routine_exceptions').select('routine_id, original_date, new_date'),
+      supabase.from('bills').select(BILL).order('due_day'),
+      supabase.from('subscriptions').select(SUB).order('name'),
+      supabase.from('bill_payments').select('bill_id, month, amount'),
     ]).then((rs) => rs.map((r) => check<unknown[] | null>(r) ?? []));
     const data = {
       tasks: (tasks as Task[]).map((t) => ({ ...t, due_time: hhmm(t.due_time) })),
       events: (events as EventItem[]).map((e) => ({ ...e, time: hhmm(e.time) })),
       routines: (routines as Routine[]).map((r) => ({ ...r, time: hhmm(r.time) })),
-      exceptions,
+      exceptions, bills, subscriptions, payments,
     } as AgendaData;
     localStorage.setItem(AGENDA_CACHE, JSON.stringify(data));
     return data;
@@ -126,7 +132,7 @@ export const deleteEvent = (id: string) => changed(remove('events', id));
 export const deleteRoutine = (id: string) => changed(remove('routines', id));
 
 export type SearchResult = {
-  kind: 'conta' | 'tarefa' | 'evento' | 'rotina' | 'link' | 'anotacao' | 'lista' | 'caixa';
+  kind: 'conta' | 'tarefa' | 'evento' | 'rotina' | 'link' | 'anotacao' | 'lista' | 'caixa' | 'conta_pagar' | 'assinatura' | 'certificado';
   id: string;
   title: string;
   subtitle: string | null;
@@ -140,6 +146,48 @@ export async function listAccounts(): Promise<Account[]> {
   return check(await supabase.from('accounts').select('id, service, url, login, note').order('service')) ?? [];
 }
 export const deleteAccount = (id: string) => remove('accounts', id);
+
+// Dinheiro: contas fixas e assinaturas entram na agenda e nos avisos.
+export const saveBill = (b: Partial<Bill>) => changed(save<Bill>('bills', b));
+export const deleteBill = (id: string) => changed(remove('bills', id));
+export const saveSubscription = (s: Partial<Subscription>) => changed(save<Subscription>('subscriptions', s));
+export const deleteSubscription = (id: string) => changed(remove('subscriptions', id));
+
+// "Paguei" vale para o mês da data; pagar de novo o mesmo mês só troca o valor.
+export async function payBill(billId: string, date: string, amount: number | null): Promise<void> {
+  check(await supabase.from('bill_payments').upsert({ bill_id: billId, month: monthKey(date), amount }, { onConflict: 'bill_id,month' }));
+  syncSoon();
+}
+export async function unpayBill(billId: string, date: string): Promise<void> {
+  check(await supabase.from('bill_payments').delete().eq('bill_id', billId).eq('month', monthKey(date)));
+  syncSoon();
+}
+
+// Certificados: o arquivo vai para o bucket privado "certificados", na pasta da usuária.
+export async function listCertificates(): Promise<Certificate[]> {
+  return check(await supabase.from('certificates').select('id, name, institution, date, hours, file_path').order('date', { ascending: false })) ?? [];
+}
+export async function saveCertificate(c: Partial<Certificate>, file: File | null): Promise<Certificate> {
+  let file_path = c.file_path ?? null;
+  if (file) {
+    const { data } = await supabase.auth.getSession();
+    const safe = file.name.normalize('NFD').replace(/[^\w.-]+/g, '_');
+    file_path = `${data.session!.user.id}/${crypto.randomUUID()}-${safe}`;
+    check(await supabase.storage.from('certificados').upload(file_path, file));
+  }
+  const saved = await save<Certificate>('certificates', { ...c, file_path });
+  // Arquivo trocado: o antigo sai depois que o novo foi gravado.
+  if (file && c.file_path) await supabase.storage.from('certificados').remove([c.file_path]);
+  return saved;
+}
+export async function deleteCertificate(c: Certificate): Promise<void> {
+  await remove('certificates', c.id);
+  if (c.file_path) await supabase.storage.from('certificados').remove([c.file_path]);
+}
+// Link temporário (1 hora) para abrir o arquivo privado.
+export async function certificateUrl(path: string): Promise<string> {
+  return check(await supabase.storage.from('certificados').createSignedUrl(path, 3600))!.signedUrl;
+}
 
 // Avisos: a lista de lembretes dos próximos 60 dias é refeita no aparelho e gravada no banco;
 // a Edge Function send-reminders só envia o que venceu.

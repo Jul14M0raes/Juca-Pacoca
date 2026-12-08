@@ -12,6 +12,7 @@ const ITEMS = [
   { href: '/', label: 'Início', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { href: '/listas', label: 'Listas', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
   { href: '/agenda', label: 'Agenda', icon: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4' },
+  { href: '/dinheiro', label: 'Dinheiro', icon: 'M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6' },
   { href: '/buscar', label: 'Buscar', icon: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-5-5' },
 ];
 

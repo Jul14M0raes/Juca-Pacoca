@@ -52,6 +52,13 @@ export type LinkItem = { id: string; list_id: string; title: string; url: string
 export type Note = { id: string; list_id: string; title: string; body: string };
 export type Account = { id: string; service: string; url: string | null; login: string | null; note: string | null };
 
+// Fase 2: dinheiro e certificados. amount null = valor varia (perguntado ao pagar).
+export type Bill = { id: string; name: string; due_day: number; amount: number | null; remind_days: number | null; active: boolean };
+export type BillPayment = { bill_id: string; month: string; amount: number | null }; // month = 'YYYY-MM-01'
+// start_date ancora o dia (e, se anual, o mês) da cobrança.
+export type Subscription = { id: string; name: string; amount: number; yearly: boolean; start_date: string; active: boolean; remind_days: number | null };
+export type Certificate = { id: string; name: string; institution: string | null; date: string; hours: number | null; file_path: string | null };
+
 export type Session = {
   routine_id: string;
   title: string;
@@ -63,7 +70,7 @@ export type Session = {
 };
 
 export type AgendaItem = {
-  kind: 'task' | 'event' | 'routine';
+  kind: 'task' | 'event' | 'routine' | 'bill' | 'subscription';
   id: string;
   title: string;
   time: string | null;
@@ -74,4 +81,8 @@ export type AgendaItem = {
 
 export type Day = { date: string; label: string; items: AgendaItem[] };
 
-export type AgendaData = { tasks: Task[]; events: EventItem[]; routines: Routine[]; exceptions: RoutineException[] };
+export type AgendaData = {
+  tasks: Task[]; events: EventItem[]; routines: Routine[]; exceptions: RoutineException[];
+  // Fase 2 (opcionais: o cache salvo antes dela não tem esses campos).
+  bills?: Bill[]; subscriptions?: Subscription[]; payments?: BillPayment[];
+};

@@ -68,7 +68,10 @@ export default function Listas() {
       )}
 
       <h2 className="section-label">Guardados</h2>
-      <Link href="/contas" className="card" style={{ display: 'block' }}>Minhas contas</Link>
+      <div style={{ display: 'grid', gap: 8 }}>
+        <Link href="/contas" className="card" style={{ display: 'block' }}>Minhas contas</Link>
+        <Link href="/certificados" className="card" style={{ display: 'block' }}>Certificados</Link>
+      </div>
     </>
   );
 }

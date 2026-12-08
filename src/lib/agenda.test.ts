@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildDays, eventOccursOn, itemsOn, monthCells, overdueTasks } from './agenda';
+import { buildDays, eventOccursOn, itemsOn, monthCells, overdueBills, overdueTasks } from './agenda';
 import { todayISO } from './dates';
-import type { EventItem, Routine, Task } from './types';
+import type { Bill, EventItem, Routine, Subscription, Task } from './types';
 
 const task = (o: Partial<Task>): Task => ({ id: 't', list_id: null, title: 'x', due_date: null, due_time: null, done_at: null, repeat: null, remind_minutes: null, ...o });
 const niver = { id: 'e', list_id: null, title: 'Aniv.', date: '2024-02-29', time: null, yearly: true, category: 'aniversario', subject: null, remind_minutes: null } as EventItem;
@@ -36,5 +36,24 @@ describe('agenda', () => {
     const items = itemsOn('2026-12-09', { tasks: [task({ id: 'tk', due_date: '2026-12-09' })], events: [ev], routines: [fisio], exceptions: [] });
     expect(items.map((i) => i.kind)).toEqual(['routine', 'event', 'task']);
     expect(items[0].subtitle).toBe('rotina · sessão 4 de 18');
+  });
+
+  it('contas e assinaturas: no dia certo, paga ou não; o Início não mostra assinatura', () => {
+    const luz: Bill = { id: 'luz', name: 'Luz', due_day: 9, amount: null, remind_days: 2, active: true };
+    const net: Subscription = { id: 'net', name: 'Netflix', amount: 39.9, yearly: false, start_date: '2026-01-09', active: true, remind_days: null };
+    const data = { tasks: [], events: [], routines: [], exceptions: [], bills: [luz], subscriptions: [net], payments: [] };
+    const items = itemsOn('2026-12-09', data);
+    expect(items.map((i) => [i.kind, i.subtitle])).toEqual([['bill', 'valor varia'], ['subscription', 'R$ 39,90 · renovação']]);
+    const paid = itemsOn('2026-12-09', { ...data, payments: [{ bill_id: 'luz', month: '2026-12-01', amount: 120 }] });
+    expect(paid[0].subtitle).toBe('paga · R$ 120,00');
+    expect(buildDays('2026-12-09', 1, data)[0].items.map((i) => i.kind)).toEqual(['bill']);
+  });
+
+  it('conta do mês vencida e não paga fica atrasada', () => {
+    const luz: Bill = { id: 'luz', name: 'Luz', due_day: 5, amount: 100, remind_days: null, active: true };
+    const data = { tasks: [], events: [], routines: [], exceptions: [], bills: [luz], payments: [] };
+    expect(overdueBills('2026-12-08', data).map((i) => [i.id, i.date])).toEqual([['luz', '2026-12-05']]);
+    expect(overdueBills('2026-12-04', data)).toEqual([]);
+    expect(overdueBills('2026-12-08', { ...data, payments: [{ bill_id: 'luz', month: '2026-12-01', amount: 100 }] })).toEqual([]);
   });
 });

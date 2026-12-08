@@ -28,7 +28,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
 .main { padding: 20px 16px 96px; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--bg); border-top: 1px solid var(--border);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
@@ -84,6 +84,7 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 @media (min-width: 768px) {
   .tabs { display: none; }
   .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cols > section:not(.on) { display: grid; }
 }
 
@@ -98,6 +99,7 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .month button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .marks { display: flex; gap: 3px; height: 8px; }
 .mark-event { width: 7px; height: 7px; background: var(--event-text); }
+.mark-money { width: 7px; height: 7px; background: var(--tag-text); transform: rotate(45deg); }
 .mark-routine { width: 7px; height: 7px; border: 1.5px solid var(--tag-text); border-radius: 50%; }
 .plain { all: unset; display: block; cursor: pointer; }
 .plain:focus-visible { outline: 2px solid var(--tag-text); outline-offset: 2px; border-radius: var(--radius); }

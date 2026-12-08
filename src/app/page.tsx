@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ItemRow } from '@/components/ItemRow';
 import { TaskForm } from '@/components/TaskForm';
-import { buildDays, overdueTasks } from '@/lib/agenda';
+import { buildDays, overdueBills, overdueTasks } from '@/lib/agenda';
 import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
 import { longDate, shortDate, todayISO } from '@/lib/dates';
-import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, saveTask, sendCapture } from '@/lib/db';
+import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, payBill, saveTask, sendCapture } from '@/lib/db';
+import { askAmount, isPaid } from '@/lib/money';
 import { enablePush, pushSupported } from '@/lib/push';
 import type { AgendaData, AgendaItem, Task } from '@/lib/types';
 
@@ -90,16 +91,31 @@ export default function Home() {
     }
   }
 
+  async function pay(item: AgendaItem) {
+    const b = data?.bills?.find((x) => x.id === item.id);
+    const amount = b && askAmount(b);
+    if (!b || amount === undefined) return;
+    try {
+      await payBill(b.id, item.date, amount);
+      await loadAgenda();
+    } catch {
+      setError('Não deu para marcar como paga. Confira a conexão.');
+    }
+  }
+
   const row = (item: AgendaItem) => {
     const task = item.kind === 'task' ? data!.tasks.find((t) => t.id === item.id) : undefined;
+    const bill = item.kind === 'bill' ? data!.bills?.find((b) => b.id === item.id) : undefined;
     return (
       <ItemRow key={`${item.kind}:${item.id}:${item.date}`} item={item}
         listName={item.list_id ? listNames[item.list_id] : undefined}
         onComplete={task ? () => complete(task) : undefined}
-        onOpen={task ? () => setEditing(task) : undefined} />
+        onOpen={task ? () => setEditing(task) : undefined}
+        onPay={bill && !isPaid(bill, data!.payments ?? [], item.date) ? () => pay(item) : undefined} />
     );
   };
   const overdue = today && data ? overdueTasks(today, data.tasks) : [];
+  const lateBills = today && data ? overdueBills(today, data) : [];
   const days = today && data ? buildDays(today, 3, data) : [];
 
   async function add(e: React.FormEvent) {
@@ -144,13 +160,14 @@ export default function Home() {
         </div>
       )}
 
-      {overdue.length > 0 && (
+      {overdue.length + lateBills.length > 0 && (
         <section className="day" style={{ marginTop: 20 }}>
           <h2 className="section-label" style={{ color: 'var(--danger)' }}>Atrasadas</h2>
           {overdue.map((t) => row({
             kind: 'task', id: t.id, title: t.title, time: t.due_time, list_id: t.list_id,
             subtitle: shortDate(t.due_date!), date: t.due_date!,
           }))}
+          {lateBills.map((b) => row({ ...b, subtitle: `venceu ${shortDate(b.date)} · ${b.subtitle}` }))}
         </section>
       )}
 

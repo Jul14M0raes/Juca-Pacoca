@@ -31,4 +31,18 @@ describe('computeReminders', () => {
     ] });
     expect(r).toEqual([{ fire_at: new Date(2026, 11, 9, 9, 0).toISOString(), title: 'Lixo', body: 'hoje', url: '/' }]);
   });
+
+  it('conta não paga e renovação de assinatura avisam dias antes; revisão semanal no domingo 18:00', () => {
+    const r = computeReminders(now, 7, { tasks: [], events: [], routines: [], exceptions: [],
+      bills: [{ id: 'luz', name: 'Luz', due_day: 12, amount: null, remind_days: 2, active: true },
+        { id: 'agua', name: 'Água', due_day: 11, amount: 80, remind_days: 1, active: true }],
+      payments: [{ bill_id: 'agua', month: '2026-12-01', amount: 80 }],
+      subscriptions: [{ id: 'n', name: 'Netflix', amount: 39.9, yearly: false, start_date: '2026-01-14', active: true, remind_days: 1 }] });
+    expect(r.map((x) => [x.title, x.fire_at, x.url])).toEqual([
+      ['Luz', new Date(2026, 11, 10, 9, 0).toISOString(), '/dinheiro'],
+      ['Revisão semanal', new Date(2026, 11, 13, 18, 0).toISOString(), '/caixa'],
+      ['Netflix', new Date(2026, 11, 13, 9, 0).toISOString(), '/dinheiro'],
+    ].sort((a, b) => a[1].localeCompare(b[1])));
+    expect(r.find((x) => x.title === 'Luz')!.body).toBe('vence sáb 12');
+  });
 });

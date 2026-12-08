@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { EventForm } from '@/components/EventForm';
 import { ItemRow } from '@/components/ItemRow';
@@ -10,16 +10,20 @@ import { fromISO, longDate, monthName, todayISO, WEEKDAYS_SHORT } from '@/lib/da
 import { deleteEvent, loadAgendaData, saveEvent, saveRoutineException } from '@/lib/db';
 import type { AgendaData, AgendaItem, EventItem } from '@/lib/types';
 
-type Filter = 'tudo' | 'escola' | 'rotinas' | 'aniversarios';
+type Filter = 'tudo' | 'escola' | 'rotinas' | 'aniversarios' | 'dinheiro';
 
 // Recorta os dados conforme o filtro antes de montar mês e dia.
 function filtered(d: AgendaData, f: Filter): AgendaData {
   if (f === 'tudo') return d;
+  const money = f === 'dinheiro';
   return {
     tasks: [],
-    events: f === 'rotinas' ? [] : d.events.filter((e) => e.category === (f === 'escola' ? 'escola' : 'aniversario')),
+    events: f === 'rotinas' || money ? [] : d.events.filter((e) => e.category === (f === 'escola' ? 'escola' : 'aniversario')),
     routines: f === 'rotinas' ? d.routines : [],
     exceptions: d.exceptions,
+    bills: money ? d.bills : [],
+    subscriptions: money ? d.subscriptions : [],
+    payments: d.payments,
   };
 }
 
@@ -28,6 +32,7 @@ export default function AgendaPage() {
 }
 
 function Agenda() {
+  const router = useRouter();
   const today = todayISO();
   // ?date=AAAA-MM-DD abre o mês e o dia daquele item (vem da Busca).
   const start = useSearchParams().get('date')?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? today;
@@ -64,6 +69,7 @@ function Agenda() {
     setSession(null); setEditing(null); setMoveTo('');
     if (item.kind === 'routine') setSession(item);
     if (item.kind === 'event') setEditing(data!.events.find((e) => e.id === item.id) ?? null);
+    if (item.kind === 'bill' || item.kind === 'subscription') router.push('/dinheiro');
   }
 
   return (
@@ -79,7 +85,7 @@ function Agenda() {
 
       <Pills<Filter> label="Mostrar" value={filter} onChange={setFilter} options={[
         { value: 'tudo', label: 'Tudo' }, { value: 'escola', label: 'Escola' },
-        { value: 'rotinas', label: 'Rotinas' }, { value: 'aniversarios', label: 'Aniversários' },
+        { value: 'rotinas', label: 'Rotinas' }, { value: 'dinheiro', label: 'Dinheiro' }, { value: 'aniversarios', label: 'Aniversários' },
       ]} />
 
       <div className="agenda" style={{ marginTop: 16 }}>
@@ -95,7 +101,8 @@ function Agenda() {
               const items = view ? itemsOn(c.date, view) : [];
               const hasEvent = items.some((i) => i.kind === 'event');
               const hasRoutine = items.some((i) => i.kind === 'routine');
-              const marks = [hasEvent && 'evento', hasRoutine && 'rotina'].filter(Boolean).join(' e ');
+              const hasMoney = items.some((i) => i.kind === 'bill' || i.kind === 'subscription');
+              const marks = [hasEvent && 'evento', hasRoutine && 'rotina', hasMoney && 'conta'].filter(Boolean).join(', ');
               return (
                 <button key={c.date} type="button" aria-pressed={c.date === selected}
                   aria-label={`${longDate(c.date)}${marks ? `, tem ${marks}` : ''}`}
@@ -105,6 +112,7 @@ function Agenda() {
                   <span className="marks" aria-hidden="true">
                     {hasEvent && <span className="mark-event" />}
                     {hasRoutine && <span className="mark-routine" />}
+                    {hasMoney && <span className="mark-money" />}
                   </span>
                 </button>
               );
