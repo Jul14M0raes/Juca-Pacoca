@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 
 const ITEMS = [
   { href: '/', label: 'Início', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
@@ -12,6 +14,20 @@ const ITEMS = [
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+
+  // Sem sessão, vai para /login. A sessão fica guardada no aparelho (funciona sem internet).
+  useEffect(() => {
+    if (path === '/login') return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setReady(true);
+      else router.replace('/login');
+    });
+  }, [path, router]);
+
+  if (path === '/login') return <main className="main">{children}</main>;
+
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 
   return (
@@ -27,7 +43,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
       </nav>
-      <main className="main">{children}</main>
+      <main className="main">{ready ? children : null}</main>
     </div>
   );
 }

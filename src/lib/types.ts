@@ -1,0 +1,77 @@
+export type Repeat =
+  | { kind: 'daily' }
+  | { kind: 'weekly'; days: number[] } // 0 = domingo ... 6 = sábado
+  | { kind: 'monthly'; day: number } // 1..31, ancorado nesse dia
+  | { kind: 'every'; days: number }; // a cada N dias
+
+export type List = { id: string; name: string };
+
+export type Task = {
+  id: string;
+  list_id: string | null;
+  title: string;
+  due_date: string | null;
+  due_time: string | null;
+  done_at: string | null;
+  repeat: Repeat | null;
+  remind_minutes: number | null;
+};
+
+export type EventCategory = 'geral' | 'escola' | 'aniversario';
+
+export type EventItem = {
+  id: string;
+  list_id: string | null;
+  title: string;
+  date: string;
+  time: string | null;
+  yearly: boolean;
+  category: EventCategory;
+  subject: string | null;
+  remind_minutes: number | null;
+};
+
+export type Routine = {
+  id: string;
+  list_id: string | null;
+  title: string;
+  weekdays: number[];
+  time: string;
+  start_date: string;
+  end_kind: 'date' | 'count' | 'none';
+  end_date: string | null;
+  session_count: number | null;
+  remind_minutes: number | null;
+};
+
+// new_date null = sessão pulada
+export type RoutineException = { routine_id: string; original_date: string; new_date: string | null };
+
+export type InboxItem = { id: string; client_id: string; text: string; url: string | null; created_at: string };
+export type LinkItem = { id: string; list_id: string; title: string; url: string };
+export type Note = { id: string; list_id: string; title: string; body: string };
+export type Account = { id: string; service: string; url: string | null; login: string | null; note: string | null };
+
+export type Session = {
+  routine_id: string;
+  title: string;
+  date: string;
+  time: string;
+  number: number;
+  total: number | null;
+  list_id: string | null;
+};
+
+export type AgendaItem = {
+  kind: 'task' | 'event' | 'routine';
+  id: string;
+  title: string;
+  time: string | null;
+  list_id: string | null;
+  subtitle: string | null;
+  date: string;
+};
+
+export type Day = { date: string; label: string; items: AgendaItem[] };
+
+export type AgendaData = { tasks: Task[]; events: EventItem[]; routines: Routine[]; exceptions: RoutineException[] };
