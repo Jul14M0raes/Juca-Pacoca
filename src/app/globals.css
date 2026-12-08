@@ -1,0 +1,72 @@
+/* Tema "Noturno" do Juca Paçoca */
+:root {
+  --bg: #14151a;
+  --card: #1c1e25;
+  --card-2: #1f2129;
+  --border: #2c2f3a;
+  --text: #e8e8ee;
+  --text-2: #b4b6c4;
+  --accent: #6343e0;
+  --tag-bg: #2a2440;
+  --tag-text: #c9bbff;
+  --event-bg: #1d3340;
+  --event-text: #9fdcff;
+  --danger: #ff8a8a;
+  --radius: 12px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1 { margin: 0; font-size: 24px; font-weight: 700; }
+
+/* Casca: barra inferior no celular, menu lateral a partir de 768px */
+.shell { min-height: 100dvh; }
+.main { padding: 20px 16px 96px; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--bg); border-top: 1px solid var(--border);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; font-size: 12px; color: var(--text-2); }
+.nav a[aria-current="page"] { color: var(--tag-text); font-weight: 600; }
+.nav .brand { display: none; }
+@media (min-width: 768px) {
+  .shell { display: flex; }
+  .nav {
+    position: sticky; top: 0; height: 100dvh; width: 240px; flex: none;
+    display: flex; flex-direction: column; gap: 4px; padding: 24px 16px;
+    border-top: 0; border-right: 1px solid var(--border);
+  }
+  .nav .brand { display: block; font-size: 20px; font-weight: 800; margin: 0 12px 18px; }
+  .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; border-radius: 10px; font-size: 15px; min-height: 44px; }
+  .nav a[aria-current="page"] { background: var(--accent); color: #fff; }
+  .main { flex: 1; min-width: 0; padding: 24px 28px; }
+}
+
+/* Componentes base */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card .sub { display: block; font-size: 13px; color: var(--text-2); }
+.tag { font-size: 12px; padding: 2px 9px; border-radius: 99px; background: var(--tag-bg); color: var(--tag-text); white-space: nowrap; }
+.tag.event { background: var(--event-bg); color: var(--event-text); }
+.section-label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 8px 0 0; display: flex; justify-content: space-between; }
+.section-label span { text-transform: none; letter-spacing: 0; }
+.muted { color: var(--text-2); font-size: 13px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
+.pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); cursor: pointer; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-dashed { border-style: dashed; background: transparent; }
+.input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card-2); }
+textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.check { width: 22px; height: 22px; flex: none; border: 2px solid #8a8d9f; border-radius: 6px; background: transparent; cursor: pointer; padding: 0; position: relative; }
+.check::before { content: ""; position: absolute; inset: -11px; } /* área de toque de 44px */
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
