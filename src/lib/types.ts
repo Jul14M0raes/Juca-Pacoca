@@ -4,7 +4,7 @@ export type Repeat =
   | { kind: 'monthly'; day: number } // 1..31, ancorado nesse dia
   | { kind: 'every'; days: number }; // a cada N dias
 
-export type List = { id: string; name: string };
+export type List = { id: string; name: string; color?: string | null }; // color: nome da paleta em board.ts
 
 export type Task = {
   id: string;
@@ -15,6 +15,7 @@ export type Task = {
   done_at: string | null;
   repeat: Repeat | null;
   remind_minutes: number | null;
+  status?: 'todo' | 'doing'; // etapa no quadro; concluída é done_at
 };
 
 export type EventCategory = 'geral' | 'escola' | 'aniversario';

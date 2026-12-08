@@ -3,8 +3,8 @@
   "short_name": "Juca",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#14151a",
-  "theme_color": "#14151a",
+  "background_color": "#111416",
+  "theme_color": "#111416",
   "lang": "pt-BR",
   "icons": [
     {

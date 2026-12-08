@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { listLists, saveList } from '@/lib/db';
+import { listColor } from '@/lib/board';
 import type { List } from '@/lib/types';
 import { Pills } from './Pills';
 
@@ -23,7 +24,10 @@ export function ListPicker({ value, onChange, required = false }: {
 
   const options = [
     ...(required ? [] : [{ value: null, label: 'Nenhuma' }]),
-    ...lists.map((l) => ({ value: l.id as string | null, label: l.name })),
+    ...lists.map((l) => ({
+      value: l.id as string | null,
+      label: <><span className="dot" style={{ '--c': listColor(l) } as React.CSSProperties} aria-hidden="true" />{l.name}</>,
+    })),
   ];
   return (
     <div className="field">

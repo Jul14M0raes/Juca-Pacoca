@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { listColor } from '@/lib/board';
 import { routineEndDate, routineSessions } from '@/lib/routine';
 import { addDaysISO, todayISO } from '@/lib/dates';
 import { countsByList, listLists, loadAgendaData, saveList } from '@/lib/db';
@@ -45,9 +46,12 @@ export default function Listas() {
         {lists?.map((l) => {
           const c = counts[l.id] ?? { tasks: 0, links: 0 };
           return (
-            <Link key={l.id} href={`/listas/${l.id}`} className="card">
-              <div>{l.name}</div>
-              <div className="sub">{plural(c.tasks, 'tarefa', 'tarefas')} · {plural(c.links, 'link', 'links')}</div>
+            <Link key={l.id} href={`/listas/${l.id}`} className="card" style={{ justifyContent: 'flex-start' }}>
+              <span className="dot" style={{ '--c': listColor(l) } as React.CSSProperties} aria-hidden="true" />
+              <div>
+                <div>{l.name}</div>
+                <div className="sub">{plural(c.tasks, 'tarefa', 'tarefas')} · {plural(c.links, 'link', 'links')}</div>
+              </div>
             </Link>
           );
         })}

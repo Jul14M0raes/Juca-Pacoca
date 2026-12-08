@@ -9,14 +9,14 @@ import { longDate, shortDate, todayISO } from '@/lib/dates';
 import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, payBill, saveTask, sendCapture } from '@/lib/db';
 import { askAmount, isPaid } from '@/lib/money';
 import { enablePush, pushSupported } from '@/lib/push';
-import type { AgendaData, AgendaItem, Task } from '@/lib/types';
+import type { AgendaData, AgendaItem, List, Task } from '@/lib/types';
 
 export default function Home() {
   const [today, setToday] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [inboxCount, setInboxCount] = useState(0);
   const [data, setData] = useState<AgendaData | null>(null);
-  const [listNames, setListNames] = useState<Record<string, string>>({});
+  const [lists, setLists] = useState<Record<string, List>>({});
   const [error, setError] = useState('');
   const [askPush, setAskPush] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
@@ -28,7 +28,7 @@ export default function Home() {
     } catch {
       setError('Sem conexão e nada salvo no aparelho ainda.');
     }
-    listLists().then((ls) => setListNames(Object.fromEntries(ls.map((l) => [l.id, l.name])))).catch(() => {});
+    listLists().then((ls) => setLists(Object.fromEntries(ls.map((l) => [l.id, l])))).catch(() => {});
   }, []);
 
   const refreshCount = useCallback(async () => {
@@ -108,7 +108,7 @@ export default function Home() {
     const bill = item.kind === 'bill' ? data!.bills?.find((b) => b.id === item.id) : undefined;
     return (
       <ItemRow key={`${item.kind}:${item.id}:${item.date}`} item={item}
-        listName={item.list_id ? listNames[item.list_id] : undefined}
+        list={item.list_id ? lists[item.list_id] : undefined}
         onComplete={task ? () => complete(task) : undefined}
         onOpen={task ? () => setEditing(task) : undefined}
         onPay={bill && !isPaid(bill, data!.payments ?? [], item.date) ? () => pay(item) : undefined} />

@@ -1,17 +1,19 @@
-/* Tema "Noturno" do Juca Paçoca */
+/* Tema "Noturno" do Juca Paçoca — destaque: Aqua Splash, Cor do Ano Pantone 2027 (14-4812) */
 :root {
-  --bg: #14151a;
-  --card: #1c1e25;
-  --card-2: #1f2129;
-  --border: #2c2f3a;
-  --text: #e8e8ee;
-  --text-2: #b4b6c4;
-  --accent: #6343e0;
-  --tag-bg: #2a2440;
-  --tag-text: #c9bbff;
-  --event-bg: #1d3340;
-  --event-text: #9fdcff;
-  --danger: #ff8a8a;
+  --bg: #111416;
+  --card: #191d20;
+  --card-2: #1c2124;
+  --border: #283035;
+  --text: #e4eaeb;
+  --text-2: #a3aeb1;
+  --accent: #85ced1;
+  --accent-ink: #0b2b2d; /* texto sobre o aqua: branco não tem contraste */
+  --accent-soft: rgb(133 206 209 / .13);
+  --tag-bg: #232a2e;
+  --tag-text: #c3cdd0;
+  --event-bg: var(--accent-soft);
+  --event-text: var(--accent);
+  --danger: #f2998d;
   --radius: 12px;
   color-scheme: dark;
 }
@@ -21,7 +23,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
-h1 { margin: 0; font-size: 24px; font-weight: 700; }
+h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
 
 /* Casca: barra inferior no celular, menu lateral a partir de 768px */
 .shell { min-height: 100dvh; }
@@ -33,7 +35,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
 .nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; font-size: 12px; color: var(--text-2); }
-.nav a[aria-current="page"] { color: var(--tag-text); font-weight: 600; }
+.nav a[aria-current="page"] { color: var(--accent); font-weight: 600; }
 .nav .brand { display: none; }
 @media (min-width: 768px) {
   .shell { display: flex; }
@@ -44,7 +46,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
   }
   .nav .brand { display: block; font-size: 20px; font-weight: 800; margin: 0 12px 18px; }
   .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; border-radius: 10px; font-size: 15px; min-height: 44px; }
-  .nav a[aria-current="page"] { background: var(--accent); color: #fff; }
+  .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
   .main { flex: 1; min-width: 0; padding: 24px 28px; }
 }
 
@@ -57,10 +59,13 @@ h1 { margin: 0; font-size: 24px; font-weight: 700; }
 .section-label span { text-transform: none; letter-spacing: 0; }
 .muted { color: var(--text-2); font-size: 13px; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.pill { min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
-.pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
+.pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); cursor: pointer; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn:hover { border-color: #3a444a; }
+.btn-primary:hover { background: #9adadd; }
+.btn:focus-visible, .pill:focus-visible, .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-dashed { border-style: dashed; background: transparent; }
 .input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card-2); }
 textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
@@ -96,10 +101,46 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .month button { min-height: 48px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; display: grid; place-items: center; gap: 2px; padding: 4px 0; }
 .month button.out { color: #6b6e7d; }
 .month button.today { border-color: var(--accent); }
-.month button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.month button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .marks { display: flex; gap: 3px; height: 8px; }
 .mark-event { width: 7px; height: 7px; background: var(--event-text); }
 .mark-money { width: 7px; height: 7px; background: var(--tag-text); transform: rotate(45deg); }
 .mark-routine { width: 7px; height: 7px; border: 1.5px solid var(--tag-text); border-radius: 50%; }
 .plain { all: unset; display: block; cursor: pointer; }
-.plain:focus-visible { outline: 2px solid var(--tag-text); outline-offset: 2px; border-radius: var(--radius); }
+.plain:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
+
+/* Etiqueta de lista: ponto + nome na cor da lista (--c), fundo com 14% dela */
+.tag.list { --c: var(--tag-text); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); display: inline-flex; align-items: center; gap: 6px; }
+.tag.list::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--tag-text)); flex: none; }
+
+/* Escolha de cor da lista */
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.swatch span { width: 26px; height: 26px; border-radius: 50%; background: var(--c); }
+.swatch[aria-checked="true"] { border-color: var(--c); }
+
+/* Quadro kanban: colunas roláveis com encaixe no celular, lado a lado no tablet */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: 84%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px; padding: 0 16px 8px; scrollbar-width: thin; }
+.board-col { scroll-snap-align: start; background: #15191b; border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
+.board-col.over { border-color: var(--accent); background: #162022; }
+.board-col h2 { font-size: 13px; font-weight: 600; margin: 2px 4px 4px; display: flex; align-items: center; gap: 8px; color: var(--text); }
+.board-col h2 .count { font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.board-col h2 .bar { width: 3px; height: 14px; border-radius: 2px; background: var(--c); }
+.kcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
+.kcard[draggable="true"] { cursor: grab; }
+.kcard.dragging { opacity: .45; }
+.kcard .meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.kcard .meta .late { color: var(--danger); }
+.kcard .moves { display: flex; gap: 6px; margin-left: auto; }
+.kcard .moves button { min-width: 36px; min-height: 36px; border-radius: 8px; border: 1px solid var(--border); background: transparent; cursor: pointer; color: var(--text-2); position: relative; }
+.kcard .moves button::before { content: ""; position: absolute; inset: -4px; } /* toque de 44px */
+.kcard.is-done .title { color: var(--text-2); text-decoration: line-through; }
+@media (min-width: 768px) {
+  .board { grid-auto-flow: initial; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; }
+  .board-col { min-height: 260px; }
+}
+
+/* Some no celular quando outra aba está aberta; sempre visível no tablet */
+.hide-sm { display: none; }
+@media (min-width: 768px) { .hide-sm { display: block; } }

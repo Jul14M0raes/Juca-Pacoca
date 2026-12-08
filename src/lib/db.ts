@@ -1,6 +1,6 @@
 import type { QueuedCapture } from './capture';
+import { type Column, movePatch } from './board';
 import { hhmm } from './dates';
-import { nextDueDate } from './recurrence';
 import { monthKey } from './money';
 import { computeReminders } from './reminders';
 import type { Account, AgendaData, Bill, Certificate, EventItem, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
@@ -37,7 +37,7 @@ export async function listInbox(): Promise<InboxItem[]> {
 export const deleteInbox = (id: string) => remove('inbox', id);
 
 export async function listLists(): Promise<List[]> {
-  return check(await supabase.from('lists').select('id, name').order('name')) ?? [];
+  return check(await supabase.from('lists').select('id, name, color').order('name')) ?? [];
 }
 export const saveList = (l: Partial<List>) => save<List>('lists', l);
 export const saveTask = (t: Partial<Task>) => changed(save<Task>('tasks', t));
@@ -60,7 +60,7 @@ const SUB = 'id, name, amount, yearly, start_date, active, remind_days';
 export async function loadAgendaData(): Promise<AgendaData> {
   try {
     const [tasks, events, routines, exceptions, bills, subscriptions, payments] = await Promise.all([
-      supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes').is('done_at', null),
+      supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status').is('done_at', null),
       supabase.from('events').select('id, list_id, title, date, time, yearly, category, subject, remind_minutes'),
       supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes'),
       supabase.from('routine_exceptions').select('routine_id, original_date, new_date'),
@@ -83,17 +83,20 @@ export async function loadAgendaData(): Promise<AgendaData> {
   }
 }
 
-// Repetida: pula para a próxima data. Simples: marca como feita.
-export async function completeTask(t: Task, today: string): Promise<void> {
-  const patch = t.repeat && t.due_date
-    ? { due_date: nextDueDate(t.repeat, t.due_date, today) }
-    : { done_at: new Date().toISOString() };
-  check(await supabase.from('tasks').update(patch).eq('id', t.id));
+// Concluir = levar para Feito. Repetida pula para a próxima data em vez de terminar.
+export const completeTask = (t: Task, today: string) => moveTask(t, 'done', today);
+
+// Leva a tarefa para outra coluna do quadro.
+export async function moveTask(t: Task, to: Column, today: string): Promise<void> {
+  check(await supabase.from('tasks').update(movePatch(t, to, today)).eq('id', t.id));
   syncSoon();
+}
+export async function setListColor(id: string, color: string | null): Promise<void> {
+  check(await supabase.from('lists').update({ color }).eq('id', id));
 }
 
 export async function listTasksByList(listId: string): Promise<Task[]> {
-  const rows = check(await supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes')
+  const rows = check(await supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status')
     .eq('list_id', listId).order('due_date', { nullsFirst: false }).order('created_at')) as Task[] | null;
   return (rows ?? []).map((t) => ({ ...t, due_time: hhmm(t.due_time) }));
 }

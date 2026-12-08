@@ -1,7 +1,8 @@
 'use client';
-import type { AgendaItem } from '@/lib/types';
+import { listColor } from '@/lib/board';
+import type { AgendaItem, List } from '@/lib/types';
 
-export function ItemRow({ item, listName, onComplete, onOpen, onPay }: { item: AgendaItem; listName?: string; onComplete?: () => void; onOpen?: () => void; onPay?: () => void }) {
+export function ItemRow({ item, list, onComplete, onOpen, onPay }: { item: AgendaItem; list?: List; onComplete?: () => void; onOpen?: () => void; onPay?: () => void }) {
   const text = (
     <>
       <div>{item.title}</div>
@@ -17,7 +18,7 @@ export function ItemRow({ item, listName, onComplete, onOpen, onPay }: { item: A
         ? <button type="button" className="plain" style={{ flex: 1, minWidth: 0 }} onClick={onOpen} aria-label={`Editar ${item.title}`}>{text}</button>
         : <div style={{ flex: 1, minWidth: 0 }}>{text}</div>}
       {item.time && <span className={item.kind === 'task' ? 'tag' : 'tag event'}>{item.time}</span>}
-      {listName && <span className="tag">{listName}</span>}
+      {list && <span className="tag list" style={{ '--c': listColor(list) } as React.CSSProperties}>{list.name}</span>}
       {onPay && <button type="button" className="btn" onClick={onPay} aria-label={`Paguei ${item.title}`}>Paguei</button>}
     </div>
   );

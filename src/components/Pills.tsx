@@ -3,7 +3,7 @@
 // Grupo de escolha única em pílulas (o padrão visual do Juca para "escolha um").
 export function Pills<T extends string | number | boolean | null>({ label, options, value, onChange }: {
   label: string;
-  options: { value: T; label: string }[];
+  options: { value: T; label: React.ReactNode }[];
   value: T;
   onChange: (v: T) => void;
 }) {
