@@ -121,3 +121,19 @@ export async function saveRoutineException(e: RoutineException): Promise<void> {
 }
 export const deleteEvent = (id: string) => remove('events', id);
 export const deleteRoutine = (id: string) => remove('routines', id);
+
+export type SearchResult = {
+  kind: 'conta' | 'tarefa' | 'evento' | 'rotina' | 'link' | 'anotacao' | 'lista' | 'caixa';
+  id: string;
+  title: string;
+  subtitle: string | null;
+  list_id: string | null;
+};
+export async function search(q: string): Promise<SearchResult[]> {
+  return (check(await supabase.rpc('search_all', { q })) as SearchResult[] | null) ?? [];
+}
+
+export async function listAccounts(): Promise<Account[]> {
+  return check(await supabase.from('accounts').select('id, service, url, login, note').order('service')) ?? [];
+}
+export const deleteAccount = (id: string) => remove('accounts', id);

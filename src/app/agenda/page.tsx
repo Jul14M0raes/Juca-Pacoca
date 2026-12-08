@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { EventForm } from '@/components/EventForm';
 import { ItemRow } from '@/components/ItemRow';
 import { Pills } from '@/components/Pills';
@@ -22,11 +23,17 @@ function filtered(d: AgendaData, f: Filter): AgendaData {
   };
 }
 
-export default function Agenda() {
+export default function AgendaPage() {
+  return <Suspense><Agenda /></Suspense>;
+}
+
+function Agenda() {
   const today = todayISO();
+  // ?date=AAAA-MM-DD abre o mês e o dia daquele item (vem da Busca).
+  const start = useSearchParams().get('date')?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? today;
   const [data, setData] = useState<AgendaData | null>(null);
-  const [month, setMonth] = useState(() => ({ y: fromISO(today).getFullYear(), m: fromISO(today).getMonth() + 1 }));
-  const [selected, setSelected] = useState(today);
+  const [month, setMonth] = useState(() => ({ y: fromISO(start).getFullYear(), m: fromISO(start).getMonth() + 1 }));
+  const [selected, setSelected] = useState(start);
   const [filter, setFilter] = useState<Filter>('tudo');
   const [editing, setEditing] = useState<Partial<EventItem> | null>(null);
   const [session, setSession] = useState<AgendaItem | null>(null);
