@@ -83,3 +83,34 @@ export async function completeTask(t: Task, today: string): Promise<void> {
     : { done_at: new Date().toISOString() };
   check(await supabase.from('tasks').update(patch).eq('id', t.id));
 }
+
+export async function listTasksByList(listId: string): Promise<Task[]> {
+  const rows = check(await supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes')
+    .eq('list_id', listId).order('due_date', { nullsFirst: false }).order('created_at')) as Task[] | null;
+  return (rows ?? []).map((t) => ({ ...t, due_time: hhmm(t.due_time) }));
+}
+export async function listLinks(listId: string): Promise<LinkItem[]> {
+  return check(await supabase.from('links').select('id, list_id, title, url').eq('list_id', listId).order('created_at')) ?? [];
+}
+export async function listNotes(listId: string): Promise<Note[]> {
+  return check(await supabase.from('notes').select('id, list_id, title, body').eq('list_id', listId).order('created_at')) ?? [];
+}
+export async function renameList(id: string, name: string): Promise<void> {
+  check(await supabase.from('lists').update({ name }).eq('id', id));
+}
+export const deleteList = (id: string) => remove('lists', id);
+export const deleteTask = (id: string) => remove('tasks', id);
+export const deleteLink = (id: string) => remove('links', id);
+export const deleteNote = (id: string) => remove('notes', id);
+
+// Contagem por lista para a tela Listas: tarefas em aberto e links.
+export async function countsByList(): Promise<Record<string, { tasks: number; links: number }>> {
+  const [tasks, links] = await Promise.all([
+    supabase.from('tasks').select('list_id').is('done_at', null).not('list_id', 'is', null),
+    supabase.from('links').select('list_id'),
+  ]);
+  const out: Record<string, { tasks: number; links: number }> = {};
+  for (const t of (check(tasks) ?? []) as { list_id: string }[]) (out[t.list_id] ??= { tasks: 0, links: 0 }).tasks++;
+  for (const l of (check(links) ?? []) as { list_id: string }[]) (out[l.list_id] ??= { tasks: 0, links: 0 }).links++;
+  return out;
+}
