@@ -52,3 +52,8 @@ export function longDate(iso: string): string {
 export function monthName(month: number): string {
   return MONTHS[month - 1];
 }
+
+// O Postgres devolve colunas `time` como "07:00:00"; o app trabalha com "HH:MM".
+export function hhmm<T extends string | null>(t: T): T {
+  return (t === null ? null : t.slice(0, 5)) as T;
+}

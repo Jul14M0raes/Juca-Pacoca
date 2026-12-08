@@ -1,5 +1,7 @@
 import type { QueuedCapture } from './capture';
-import type { Account, EventItem, InboxItem, LinkItem, List, Note, Routine, Task } from './types';
+import { hhmm } from './dates';
+import { nextDueDate } from './recurrence';
+import type { Account, AgendaData, EventItem, InboxItem, LinkItem, List, Note, Routine, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -44,5 +46,40 @@ export const saveNote = (n: Partial<Note>) => save<Note>('notes', n);
 export const saveAccount = (a: Partial<Account>) => save<Account>('accounts', a);
 
 export async function getRoutine(id: string): Promise<Routine | null> {
-  return check(await supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes').eq('id', id).maybeSingle());
+  const r = check(await supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes').eq('id', id).maybeSingle()) as Routine | null;
+  return r && { ...r, time: hhmm(r.time) };
+}
+
+const AGENDA_CACHE = 'juca:agenda';
+
+// Tudo que a agenda precisa. Sem internet, devolve a última versão salva no aparelho.
+export async function loadAgendaData(): Promise<AgendaData> {
+  try {
+    const [tasks, events, routines, exceptions] = await Promise.all([
+      supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes').is('done_at', null),
+      supabase.from('events').select('id, list_id, title, date, time, yearly, category, subject, remind_minutes'),
+      supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes'),
+      supabase.from('routine_exceptions').select('routine_id, original_date, new_date'),
+    ]).then((rs) => rs.map((r) => check<unknown[] | null>(r) ?? []));
+    const data = {
+      tasks: (tasks as Task[]).map((t) => ({ ...t, due_time: hhmm(t.due_time) })),
+      events: (events as EventItem[]).map((e) => ({ ...e, time: hhmm(e.time) })),
+      routines: (routines as Routine[]).map((r) => ({ ...r, time: hhmm(r.time) })),
+      exceptions,
+    } as AgendaData;
+    localStorage.setItem(AGENDA_CACHE, JSON.stringify(data));
+    return data;
+  } catch (e) {
+    const cached = localStorage.getItem(AGENDA_CACHE);
+    if (cached) return JSON.parse(cached) as AgendaData;
+    throw e;
+  }
+}
+
+// Repetida: pula para a próxima data. Simples: marca como feita.
+export async function completeTask(t: Task, today: string): Promise<void> {
+  const patch = t.repeat && t.due_date
+    ? { due_date: nextDueDate(t.repeat, t.due_date, today) }
+    : { done_at: new Date().toISOString() };
+  check(await supabase.from('tasks').update(patch).eq('id', t.id));
 }

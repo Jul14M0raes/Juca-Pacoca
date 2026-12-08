@@ -70,3 +70,8 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .check::before { content: ""; position: absolute; inset: -11px; } /* área de toque de 44px */
 .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Início: os dias empilhados no celular, lado a lado no tablet */
+.days { display: grid; gap: 20px; }
+.day { display: grid; gap: 8px; align-content: start; }
+@media (min-width: 768px) { .days { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

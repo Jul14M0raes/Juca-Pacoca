@@ -1,14 +1,29 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { ItemRow } from '@/components/ItemRow';
+import { buildDays, overdueTasks } from '@/lib/agenda';
 import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
-import { longDate, todayISO } from '@/lib/dates';
-import { countInbox, sendCapture } from '@/lib/db';
+import { longDate, shortDate, todayISO } from '@/lib/dates';
+import { completeTask, countInbox, listLists, loadAgendaData, sendCapture } from '@/lib/db';
+import type { AgendaData, AgendaItem, Task } from '@/lib/types';
 
 export default function Home() {
   const [today, setToday] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [inboxCount, setInboxCount] = useState(0);
+  const [data, setData] = useState<AgendaData | null>(null);
+  const [listNames, setListNames] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+
+  const loadAgenda = useCallback(async () => {
+    try {
+      setData(await loadAgendaData());
+    } catch {
+      setError('Sem conexão e nada salvo no aparelho ainda.');
+    }
+    listLists().then((ls) => setListNames(Object.fromEntries(ls.map((l) => [l.id, l.name])))).catch(() => {});
+  }, []);
 
   const refreshCount = useCallback(async () => {
     const pending = (await pendingCaptures()).length;
@@ -24,9 +39,30 @@ export default function Home() {
   useEffect(() => {
     setToday(todayISO());
     sync();
+    loadAgenda();
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
-  }, [sync]);
+  }, [sync, loadAgenda]);
+
+  async function complete(t: Task) {
+    try {
+      await completeTask(t, todayISO());
+      await loadAgenda();
+    } catch {
+      setError('Não deu para concluir. Confira a conexão.');
+    }
+  }
+
+  const row = (item: AgendaItem) => {
+    const task = item.kind === 'task' ? data!.tasks.find((t) => t.id === item.id) : undefined;
+    return (
+      <ItemRow key={`${item.kind}:${item.id}:${item.date}`} item={item}
+        listName={item.list_id ? listNames[item.list_id] : undefined}
+        onComplete={task ? () => complete(task) : undefined} />
+    );
+  };
+  const overdue = today && data ? overdueTasks(today, data.tasks) : [];
+  const days = today && data ? buildDays(today, 3, data) : [];
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -49,6 +85,27 @@ export default function Home() {
         <span>Sem lista ainda</span>
         <span className="tag">{inboxCount}</span>
       </Link>
+
+      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+
+      {overdue.length > 0 && (
+        <section className="day" style={{ marginTop: 20 }}>
+          <h2 className="section-label" style={{ color: 'var(--danger)' }}>Atrasadas</h2>
+          {overdue.map((t) => row({
+            kind: 'task', id: t.id, title: t.title, time: t.due_time, list_id: t.list_id,
+            subtitle: shortDate(t.due_date!), date: t.due_date!,
+          }))}
+        </section>
+      )}
+
+      <div className="days" style={{ marginTop: 20 }}>
+        {days.map((d) => (
+          <section key={d.date} className="day">
+            <h2 className="section-label">{d.label} · {shortDate(d.date)}</h2>
+            {d.items.length ? d.items.map(row) : <p className="muted">Nada por aqui</p>}
+          </section>
+        ))}
+      </div>
     </>
   );
 }

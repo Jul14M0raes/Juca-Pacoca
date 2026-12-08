@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDaysISO, dayLabel, longDate, shortDate, todayISO, weekdayOf } from './dates';
+import { hhmm, addDaysISO, dayLabel, longDate, shortDate, todayISO, weekdayOf } from './dates';
 
 describe('dates', () => {
   it('usa o calendário local, não UTC', () => {
@@ -19,5 +19,13 @@ describe('dates', () => {
   it('formatos curto e longo', () => {
     expect(shortDate('2026-12-10')).toBe('qui 10');
     expect(longDate('2026-12-08')).toBe('terça · 8 de dezembro');
+  });
+});
+
+describe('hhmm', () => {
+  it('corta os segundos que o Postgres devolve', () => {
+    expect(hhmm('07:00:00')).toBe('07:00');
+    expect(hhmm('07:00')).toBe('07:00');
+    expect(hhmm(null)).toBe(null);
   });
 });
