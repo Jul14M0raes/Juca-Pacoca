@@ -1,6 +1,7 @@
 import type { QueuedCapture } from './capture';
 import { hhmm } from './dates';
 import { nextDueDate } from './recurrence';
+import { computeReminders } from './reminders';
 import type { Account, AgendaData, EventItem, InboxItem, LinkItem, List, Note, Routine, RoutineException, Task } from './types';
 import { supabase } from './supabase';
 
@@ -38,9 +39,9 @@ export async function listLists(): Promise<List[]> {
   return check(await supabase.from('lists').select('id, name').order('name')) ?? [];
 }
 export const saveList = (l: Partial<List>) => save<List>('lists', l);
-export const saveTask = (t: Partial<Task>) => save<Task>('tasks', t);
-export const saveEvent = (e: Partial<EventItem>) => save<EventItem>('events', e);
-export const saveRoutine = (r: Partial<Routine>) => save<Routine>('routines', r);
+export const saveTask = (t: Partial<Task>) => changed(save<Task>('tasks', t));
+export const saveEvent = (e: Partial<EventItem>) => changed(save<EventItem>('events', e));
+export const saveRoutine = (r: Partial<Routine>) => changed(save<Routine>('routines', r));
 export const saveLink = (l: Partial<LinkItem>) => save<LinkItem>('links', l);
 export const saveNote = (n: Partial<Note>) => save<Note>('notes', n);
 export const saveAccount = (a: Partial<Account>) => save<Account>('accounts', a);
@@ -82,6 +83,7 @@ export async function completeTask(t: Task, today: string): Promise<void> {
     ? { due_date: nextDueDate(t.repeat, t.due_date, today) }
     : { done_at: new Date().toISOString() };
   check(await supabase.from('tasks').update(patch).eq('id', t.id));
+  syncSoon();
 }
 
 export async function listTasksByList(listId: string): Promise<Task[]> {
@@ -99,7 +101,7 @@ export async function renameList(id: string, name: string): Promise<void> {
   check(await supabase.from('lists').update({ name }).eq('id', id));
 }
 export const deleteList = (id: string) => remove('lists', id);
-export const deleteTask = (id: string) => remove('tasks', id);
+export const deleteTask = (id: string) => changed(remove('tasks', id));
 export const deleteLink = (id: string) => remove('links', id);
 export const deleteNote = (id: string) => remove('notes', id);
 
@@ -118,9 +120,10 @@ export async function countsByList(): Promise<Record<string, { tasks: number; li
 // Pular (new_date null) ou remarcar uma sessão; regravar a mesma sessão substitui a exceção.
 export async function saveRoutineException(e: RoutineException): Promise<void> {
   check(await supabase.from('routine_exceptions').upsert(e, { onConflict: 'routine_id,original_date' }));
+  syncSoon();
 }
-export const deleteEvent = (id: string) => remove('events', id);
-export const deleteRoutine = (id: string) => remove('routines', id);
+export const deleteEvent = (id: string) => changed(remove('events', id));
+export const deleteRoutine = (id: string) => changed(remove('routines', id));
 
 export type SearchResult = {
   kind: 'conta' | 'tarefa' | 'evento' | 'rotina' | 'link' | 'anotacao' | 'lista' | 'caixa';
@@ -137,3 +140,29 @@ export async function listAccounts(): Promise<Account[]> {
   return check(await supabase.from('accounts').select('id, service, url, login, note').order('service')) ?? [];
 }
 export const deleteAccount = (id: string) => remove('accounts', id);
+
+// Avisos: a lista de lembretes dos próximos 60 dias é refeita no aparelho e gravada no banco;
+// a Edge Function send-reminders só envia o que venceu.
+export async function syncReminders(): Promise<void> {
+  const drafts = computeReminders(new Date(), 60, await loadAgendaData());
+  check(await supabase.from('reminders').delete().is('sent_at', null).gt('fire_at', new Date().toISOString()));
+  if (drafts.length) check(await supabase.from('reminders').insert(drafts));
+}
+
+// Uma sincronização por vez; mudanças no meio do caminho pedem só mais uma rodada.
+let syncing: Promise<void> | null = null;
+let again = false;
+export function syncSoon(): void {
+  if (syncing) { again = true; return; }
+  syncing = syncReminders().catch(() => {}).finally(() => {
+    syncing = null;
+    if (again) { again = false; syncSoon(); }
+  });
+}
+
+// Depois de gravar algo que tem data, refaz os avisos em segundo plano.
+async function changed<T>(p: Promise<T>): Promise<T> {
+  const r = await p;
+  syncSoon();
+  return r;
+}

@@ -6,6 +6,7 @@ import { buildDays, overdueTasks } from '@/lib/agenda';
 import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
 import { longDate, shortDate, todayISO } from '@/lib/dates';
 import { completeTask, countInbox, listLists, loadAgendaData, sendCapture } from '@/lib/db';
+import { enablePush, pushSupported } from '@/lib/push';
 import type { AgendaData, AgendaItem, Task } from '@/lib/types';
 
 export default function Home() {
@@ -15,6 +16,7 @@ export default function Home() {
   const [data, setData] = useState<AgendaData | null>(null);
   const [listNames, setListNames] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [askPush, setAskPush] = useState(false);
 
   const loadAgenda = useCallback(async () => {
     try {
@@ -38,11 +40,22 @@ export default function Home() {
 
   useEffect(() => {
     setToday(todayISO());
+    setAskPush(pushSupported() && Notification.permission !== 'granted');
     sync();
     loadAgenda();
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
   }, [sync, loadAgenda]);
+
+  async function turnOnPush() {
+    try {
+      const r = await enablePush();
+      if (r === 'ok') setAskPush(false);
+      else if (r === 'denied') setError('Avisos bloqueados. Libere as notificações do Juca nas configurações do navegador.');
+    } catch {
+      setError('Não deu para ativar os avisos. Confira a conexão.');
+    }
+  }
 
   async function complete(t: Task) {
     try {
@@ -85,6 +98,13 @@ export default function Home() {
         <span>Sem lista ainda</span>
         <span className="tag">{inboxCount}</span>
       </Link>
+
+      {askPush && (
+        <div className="card row" style={{ marginTop: 12, justifyContent: 'space-between' }}>
+          <span>Receba avisos de provas, eventos e rotinas no celular.</span>
+          <button type="button" className="btn btn-primary" onClick={turnOnPush}>Ativar avisos</button>
+        </div>
+      )}
 
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
 

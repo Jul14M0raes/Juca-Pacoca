@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { syncSoon } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
 
 const ITEMS = [
@@ -19,12 +20,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // Sem sessão, vai para /login. A sessão fica guardada no aparelho (funciona sem internet).
   useEffect(() => {
-    if (path === '/login') return;
+    // Ao abrir o app (já com sessão): liga o service worker e refaz os avisos.
+  useEffect(() => {
+    if (!ready) return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    syncSoon();
+  }, [ready]);
+
+  if (path === '/login') return;
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) setReady(true);
       else router.replace('/login');
     });
   }, [path, router]);
+
+  // Ao abrir o app (já com sessão): liga o service worker e refaz os avisos.
+  useEffect(() => {
+    if (!ready) return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    syncSoon();
+  }, [ready]);
 
   if (path === '/login') return <main className="main">{children}</main>;
 
