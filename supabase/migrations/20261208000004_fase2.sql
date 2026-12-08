@@ -9,17 +9,20 @@ create table bills (
   due_day int not null check (due_day between 1 and 31),
   amount numeric(12,2), -- null = valor varia; é perguntado ao marcar "Paguei"
   remind_days int, -- avisar N dias antes; null = sem aviso
-  active boolean not null default true
+  active boolean not null default true,
+  unique (id, user_id) -- alvo da chave composta de bill_payments
 );
 
 create table bill_payments (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
   created_at timestamptz not null default now(),
-  bill_id uuid not null references bills on delete cascade,
+  bill_id uuid not null,
   month date not null, -- primeiro dia do mês pago
   amount numeric(12,2),
-  unique (bill_id, month)
+  unique (bill_id, month),
+  -- Chave composta: um pagamento só aponta para conta da mesma usuária.
+  foreign key (bill_id, user_id) references bills (id, user_id) on delete cascade
 );
 
 -- Assinatura: start_date marca o dia (e o mês, se anual) da cobrança.
