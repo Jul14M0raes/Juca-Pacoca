@@ -86,3 +86,18 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
   .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cols > section:not(.on) { display: grid; }
 }
+
+/* Agenda: mês + dia escolhido (embaixo no celular, ao lado no tablet) */
+.agenda { display: grid; gap: 20px; }
+@media (min-width: 768px) { .agenda { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.month .wd { font-size: 12px; color: var(--text-2); padding: 4px 0; }
+.month button { min-height: 48px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; display: grid; place-items: center; gap: 2px; padding: 4px 0; }
+.month button.out { color: #6b6e7d; }
+.month button.today { border-color: var(--accent); }
+.month button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.marks { display: flex; gap: 3px; height: 8px; }
+.mark-event { width: 7px; height: 7px; background: var(--event-text); }
+.mark-routine { width: 7px; height: 7px; border: 1.5px solid var(--tag-text); border-radius: 50%; }
+.plain { all: unset; display: block; cursor: pointer; }
+.plain:focus-visible { outline: 2px solid var(--tag-text); outline-offset: 2px; border-radius: var(--radius); }

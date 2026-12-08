@@ -1,7 +1,7 @@
 import type { QueuedCapture } from './capture';
 import { hhmm } from './dates';
 import { nextDueDate } from './recurrence';
-import type { Account, AgendaData, EventItem, InboxItem, LinkItem, List, Note, Routine, Task } from './types';
+import type { Account, AgendaData, EventItem, InboxItem, LinkItem, List, Note, Routine, RoutineException, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -114,3 +114,10 @@ export async function countsByList(): Promise<Record<string, { tasks: number; li
   for (const l of (check(links) ?? []) as { list_id: string }[]) (out[l.list_id] ??= { tasks: 0, links: 0 }).links++;
   return out;
 }
+
+// Pular (new_date null) ou remarcar uma sessão; regravar a mesma sessão substitui a exceção.
+export async function saveRoutineException(e: RoutineException): Promise<void> {
+  check(await supabase.from('routine_exceptions').upsert(e, { onConflict: 'routine_id,original_date' }));
+}
+export const deleteEvent = (id: string) => remove('events', id);
+export const deleteRoutine = (id: string) => remove('routines', id);

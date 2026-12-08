@@ -1,0 +1,147 @@
+'use client';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { EventForm } from '@/components/EventForm';
+import { ItemRow } from '@/components/ItemRow';
+import { Pills } from '@/components/Pills';
+import { itemsOn, monthCells } from '@/lib/agenda';
+import { fromISO, longDate, monthName, todayISO, WEEKDAYS_SHORT } from '@/lib/dates';
+import { deleteEvent, loadAgendaData, saveEvent, saveRoutineException } from '@/lib/db';
+import type { AgendaData, AgendaItem, EventItem } from '@/lib/types';
+
+type Filter = 'tudo' | 'escola' | 'rotinas' | 'aniversarios';
+
+// Recorta os dados conforme o filtro antes de montar mês e dia.
+function filtered(d: AgendaData, f: Filter): AgendaData {
+  if (f === 'tudo') return d;
+  return {
+    tasks: [],
+    events: f === 'rotinas' ? [] : d.events.filter((e) => e.category === (f === 'escola' ? 'escola' : 'aniversario')),
+    routines: f === 'rotinas' ? d.routines : [],
+    exceptions: d.exceptions,
+  };
+}
+
+export default function Agenda() {
+  const today = todayISO();
+  const [data, setData] = useState<AgendaData | null>(null);
+  const [month, setMonth] = useState(() => ({ y: fromISO(today).getFullYear(), m: fromISO(today).getMonth() + 1 }));
+  const [selected, setSelected] = useState(today);
+  const [filter, setFilter] = useState<Filter>('tudo');
+  const [editing, setEditing] = useState<Partial<EventItem> | null>(null);
+  const [session, setSession] = useState<AgendaItem | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => loadAgendaData().then(setData).catch(() => setError('Sem conexão e nada salvo no aparelho ainda.')), []);
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError('');
+    try { await fn(); setEditing(null); setSession(null); await load(); } catch { setError('Não salvou. Confira a conexão e tente de novo.'); }
+  };
+
+  const shift = (delta: number) => setMonth(({ y, m }) => {
+    const n = m + delta;
+    return n < 1 ? { y: y - 1, m: 12 } : n > 12 ? { y: y + 1, m: 1 } : { y, m: n };
+  });
+
+  const view = data ? filtered(data, filter) : null;
+  const dayItems = view ? itemsOn(selected, view) : [];
+
+  // A data original da sessão: se ela já foi remarcada para este dia, vem da exceção.
+  const originalDate = (s: AgendaItem) =>
+    data!.exceptions.find((e) => e.routine_id === s.id && e.new_date === s.date)?.original_date ?? s.date;
+
+  function tap(item: AgendaItem) {
+    setSession(null); setEditing(null);
+    if (item.kind === 'routine') setSession(item);
+    if (item.kind === 'event') setEditing(data!.events.find((e) => e.id === item.id) ?? null);
+  }
+
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h1>Agenda</h1>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => { setSession(null); setEditing({ date: selected }); }}>+ Evento</button>
+          <Link className="btn row" href="/rotinas/nova">+ Rotina</Link>
+        </div>
+      </div>
+      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+
+      <Pills<Filter> label="Mostrar" value={filter} onChange={setFilter} options={[
+        { value: 'tudo', label: 'Tudo' }, { value: 'escola', label: 'Escola' },
+        { value: 'rotinas', label: 'Rotinas' }, { value: 'aniversarios', label: 'Aniversários' },
+      ]} />
+
+      <div className="agenda" style={{ marginTop: 16 }}>
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <button type="button" className="btn" aria-label="Mês anterior" onClick={() => shift(-1)}>‹</button>
+            <strong style={{ textTransform: 'capitalize' }}>{monthName(month.m)} {month.y}</strong>
+            <button type="button" className="btn" aria-label="Próximo mês" onClick={() => shift(1)}>›</button>
+          </div>
+          <div className="month">
+            {WEEKDAYS_SHORT.map((w) => <div key={w} className="wd">{w}</div>)}
+            {monthCells(month.y, month.m).map((c) => {
+              const items = view ? itemsOn(c.date, view) : [];
+              const hasEvent = items.some((i) => i.kind === 'event');
+              const hasRoutine = items.some((i) => i.kind === 'routine');
+              const marks = [hasEvent && 'evento', hasRoutine && 'rotina'].filter(Boolean).join(' e ');
+              return (
+                <button key={c.date} type="button" aria-pressed={c.date === selected}
+                  aria-label={`${longDate(c.date)}${marks ? `, tem ${marks}` : ''}`}
+                  className={[c.inMonth ? '' : 'out', c.date === today ? 'today' : ''].join(' ')}
+                  onClick={() => setSelected(c.date)}>
+                  <span>{fromISO(c.date).getDate()}</span>
+                  <span className="marks" aria-hidden="true">
+                    {hasEvent && <span className="mark-event" />}
+                    {hasRoutine && <span className="mark-routine" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <section className="day" style={{ display: 'grid', gap: 8 }}>
+          <h2 className="section-label">{longDate(selected)}</h2>
+          {dayItems.length === 0 && <p className="muted">Nada por aqui</p>}
+          {dayItems.map((item) => (
+            <button key={`${item.kind}:${item.id}`} type="button" onClick={() => tap(item)}
+              className="plain">
+              <ItemRow item={item} />
+            </button>
+          ))}
+
+          {session && (
+            <div className="card" style={{ display: 'grid', gap: 8 }}>
+              <strong>{session.title} · {session.subtitle}</strong>
+              <button type="button" className="btn" onClick={() => run(() =>
+                saveRoutineException({ routine_id: session.id, original_date: originalDate(session), new_date: null }))}>
+                Pular esta sessão
+              </button>
+              <label className="field">
+                <span>Remarcar para</span>
+                <input className="input" type="date" onChange={(e) => e.target.value && run(() =>
+                  saveRoutineException({ routine_id: session.id, original_date: originalDate(session), new_date: e.target.value }))} />
+              </label>
+              <Link className="btn row" href={`/rotinas/nova?id=${session.id}`}>Editar rotina</Link>
+            </div>
+          )}
+
+          {editing && (
+            <div className="card" style={{ display: 'grid', gap: 12 }}>
+              <EventForm key={editing.id ?? 'novo'} initial={editing} onSave={(e) => run(() => saveEvent(e))} />
+              {editing.id && (
+                <button type="button" className="btn" onClick={() => confirm('Apagar este evento?') && run(() => deleteEvent(editing.id!))}>
+                  Apagar evento
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
