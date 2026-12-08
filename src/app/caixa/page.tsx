@@ -20,6 +20,7 @@ export default function Caixa() {
     await flushCaptures(sendCapture).catch(() => 0);
     setItems(await listInbox());
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega do Supabase ao abrir
   useEffect(() => { load().catch(() => setError('Sem conexão: não deu para carregar a caixa.')); }, [load]);
 
   const item = items?.[0];

@@ -3,11 +3,13 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
 webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT')!, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
-// Só serviços de push reais: https e nome de domínio (nada de IP ou localhost).
+// Só os serviços de push dos navegadores (Chrome/Android, Firefox, Edge, Safari).
+// Lista fechada: assim a função nunca é usada para chamar outro endereço.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
 function safeEndpoint(endpoint: string): boolean {
   try {
     const u = new URL(endpoint);
-    return u.protocol === 'https:' && u.hostname.includes('.') && !/^[\d.]+$|:|^localhost$/.test(u.hostname);
+    return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some((h) => h.test(u.hostname));
   } catch {
     return false;
   }

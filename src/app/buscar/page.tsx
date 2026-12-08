@@ -24,10 +24,12 @@ export default function Buscar() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState('');
+  // Resultados de uma busca antiga não aparecem enquanto o termo tem menos de 2 letras.
+  const shown = q.trim().length >= 2 ? results : null;
 
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { setResults(null); return; }
+    if (term.length < 2) return;
     let stale = false;
     const t = setTimeout(() => {
       search(term)
@@ -45,12 +47,12 @@ export default function Buscar() {
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
 
       <div aria-live="polite">
-        {results && results.length === 0 && <p className="muted">Nada encontrado para “{q.trim()}”</p>}
-        {results && results.length > 0 && <p className="muted">{results.length} {results.length === 1 ? 'resultado' : 'resultados'}</p>}
+        {shown && shown.length === 0 && <p className="muted">Nada encontrado para “{q.trim()}”</p>}
+        {shown && shown.length > 0 && <p className="muted">{shown.length} {shown.length === 1 ? 'resultado' : 'resultados'}</p>}
       </div>
 
-      {results && GROUPS.map((g) => {
-        const rs = results.filter((r) => r.kind === g.kind);
+      {shown && GROUPS.map((g) => {
+        const rs = shown.filter((r) => r.kind === g.kind);
         if (!rs.length) return null;
         return (
           <section key={g.kind} style={{ display: 'grid', gap: 8, marginTop: 16 }}>

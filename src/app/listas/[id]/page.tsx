@@ -32,6 +32,7 @@ export default function ListaPage() {
       setError('Sem conexão: não deu para carregar a lista.');
     }
   }, [id]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega do Supabase ao abrir
   useEffect(() => { load(); }, [load]);
 
   // Envolve qualquer gravação: mostra erro em vez de falhar calada, e recarrega.

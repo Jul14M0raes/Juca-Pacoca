@@ -39,6 +39,8 @@ export default function Home() {
   }, [refreshCount]);
 
   useEffect(() => {
+    // A data de hoje vem do aparelho, nunca do momento do build (a página é pré-renderizada).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setToday(todayISO());
     setAskPush(pushSupported() && Notification.permission !== 'granted');
     sync();
