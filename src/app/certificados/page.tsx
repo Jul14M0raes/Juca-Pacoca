@@ -6,7 +6,7 @@ import { compressImage, formatBytes, MAX_UPLOAD } from '@/lib/compress';
 import { certificateUrl, deleteCertificate, listCertificates, saveCertificate } from '@/lib/db';
 import type { Certificate } from '@/lib/types';
 
-const year = (c: Certificate) => c.date.slice(0, 4);
+const year = (c: Certificate) => c.date?.slice(0, 4) ?? 'sem data';
 const fmtHours = (h: number) => `${h.toLocaleString('pt-BR')} h`;
 const brDate = (iso: string) => fromISO(iso).toLocaleDateString('pt-BR');
 
@@ -59,7 +59,7 @@ export default function Certificados() {
           <div key={c.id} className="card row">
             <button type="button" className="plain" style={{ flex: 1, minWidth: 0 }} onClick={() => setEditing(c)} aria-label={`Editar ${c.name}`}>
               <div>{c.name}</div>
-              <div className="sub">{[c.institution, brDate(c.date), c.hours !== null && fmtHours(c.hours)].filter(Boolean).join(' · ')}</div>
+              <div className="sub">{[c.institution, c.date ? brDate(c.date) : 'sem data', c.hours !== null && fmtHours(c.hours)].filter(Boolean).join(' · ')}</div>
             </button>
             {c.file_path && <button type="button" className="btn" onClick={() => open(c.file_path!)} aria-label={`Abrir arquivo de ${c.name}`}>Abrir</button>}
           </div>
@@ -100,16 +100,16 @@ function CertEditor({ initial, onSave, onCancel, onDelete }: {
     <form className="card" style={{ display: 'grid', gap: 16, marginTop: 16 }}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!name.trim() || !date) return;
+        if (!name.trim()) return;
         setBusy(true);
         try {
-          await onSave({ ...initial, name: name.trim(), institution: institution.trim() || null, date, hours: Number.isFinite(h) ? h : null }, file);
+          await onSave({ ...initial, name: name.trim(), institution: institution.trim() || null, date: date || null, hours: Number.isFinite(h) ? h : null }, file);
         } finally { setBusy(false); }
       }}>
       <label className="field"><span>Nome do curso ou evento</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></label>
       <label className="field"><span>Instituição</span><input className="input" value={institution} onChange={(e) => setInstitution(e.target.value)} /></label>
       <div className="row" style={{ alignItems: 'end' }}>
-        <label className="field" style={{ flex: 1 }}><span>Data</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
+        <label className="field" style={{ flex: 1 }}><span>Data (opcional)</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="field" style={{ flex: 1 }}><span>Carga horária</span><input className="input" inputMode="decimal" placeholder="horas" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
       </div>
       <label className="field">

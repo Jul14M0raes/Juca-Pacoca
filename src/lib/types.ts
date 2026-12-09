@@ -68,7 +68,7 @@ export type IncomeReceipt = { income_id: string; month: string; amount: number |
 export type BillPayment = { bill_id: string; month: string; amount: number | null }; // month = 'YYYY-MM-01'
 // start_date ancora o dia (e, se anual, o mês) da cobrança.
 export type Subscription = { id: string; name: string; amount: number; yearly: boolean; start_date: string; active: boolean; remind_days: number | null };
-export type Certificate = { id: string; name: string; institution: string | null; date: string; hours: number | null; file_path: string | null };
+export type Certificate = { id: string; name: string; institution: string | null; date: string | null; hours: number | null; file_path: string | null };
 
 export type Session = {
   routine_id: string;

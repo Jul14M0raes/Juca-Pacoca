@@ -244,7 +244,7 @@ export async function unreceiveIncome(incomeId: string, date: string): Promise<v
 
 // Certificados: o arquivo vai para o bucket privado "certificados", na pasta da usuária.
 export async function listCertificates(): Promise<Certificate[]> {
-  return check(await supabase.from('certificates').select('id, name, institution, date, hours, file_path').order('date', { ascending: false })) ?? [];
+  return check(await supabase.from('certificates').select('id, name, institution, date, hours, file_path').order('date', { ascending: false, nullsFirst: false })) ?? [];
 }
 export async function saveCertificate(c: Partial<Certificate>, file: File | null): Promise<Certificate> {
   let file_path = c.file_path ?? null;
