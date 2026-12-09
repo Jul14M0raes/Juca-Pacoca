@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { get, set } from 'idb-keyval';
 import { Pills } from '@/components/Pills';
 import { StatementImport } from '@/components/StatementImport';
+import { Swipe, type SwipeAction } from '@/components/Swipe';
 import { fromISO, monthName, todayISO } from '@/lib/dates';
 import {
   addExpense, deleteBill, deleteCategory, listCategories, saveCategory, updateExpense, deleteExpense, deleteIncome, deleteSubscription, getBalance, listExpenses, listIncomes, listReceipts, loadAgendaData, payBill,
@@ -154,8 +155,15 @@ export default function Dinheiro() {
     <section key={`${p.y}-${p.m}`} className="proj">
       <h2 className="section-label">{monthName(p.m)}{current ? ' · até o fim do mês' : ''}</h2>
       {p.items.length === 0 && <p className="muted">Nada {current ? 'mais ' : ''}para entrar ou sair.</p>}
-      {p.items.map((f) => (
-        <div key={`${f.kind}:${f.id}:${f.date}`} className="card row flow">
+      {p.items.map((f) => {
+        // Arrastar para a direita = Paguei / Recebi (só no mês atual).
+        const act: SwipeAction | undefined = !current ? undefined
+          : f.kind === 'bill' ? { label: '✓ Paguei', run: () => pay(f) }
+          : f.kind === 'income' ? { label: '✓ Recebi', run: () => receive(f) }
+          : { label: '✓ Paguei', run: () => paySubscription(f) };
+        return (
+        <Swipe key={`${f.kind}:${f.id}:${f.date}`} right={act} title={f.name}>
+        <div className="card row flow">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div>{f.name}</div>
             <div className="sub" style={f.late ? { color: 'var(--danger)' } : undefined}>
@@ -167,7 +175,9 @@ export default function Dinheiro() {
           {current && f.kind === 'income' && <button type="button" className="btn" onClick={() => receive(f)}>Recebi</button>}
           {current && f.kind === 'subscription' && <button type="button" className="btn" onClick={() => paySubscription(f)}>Paguei</button>}
         </div>
-      ))}
+        </Swipe>
+        );
+      })}
       <div className={`proj-end ${p.end < 0 ? 'neg' : ''}`}>
         <span>Fim de {monthName(p.m)}</span><strong>{brl(p.end)}</strong>
       </div>
@@ -301,13 +311,18 @@ export default function Dinheiro() {
                   onSave={(next) => run(() => updateExpense(x, next))}
                   onDelete={() => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x))} />
               ) : (
-                <div key={x.id} className="card row flow">
+                <Swipe key={x.id} title={x.description}
+                  left={{ label: 'Apagar', danger: true, run: () => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x)) }}
+                  menu={[{ label: 'Editar', run: () => setEditingExpense(x.id) },
+                    { label: 'Apagar', danger: true, run: () => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x)) }]}>
+                <div className="card row flow">
                   <button type="button" className="plain" style={{ flex: 1, minWidth: 0, textAlign: 'left' }} onClick={() => setEditingExpense(x.id)} aria-label={`Editar ${x.description}`}>
                     <div>{x.description}</div>
                     <div className="sub">{ddmm(x.date)} · {categoryLabel(x.category, cats)}{x.subscription_id && ` · assinatura ${money.subscriptions.find((sub) => sub.id === x.subscription_id)?.name ?? ''}`}</div>
                   </button>
                   <strong className="out">− {brl(x.amount)}</strong>
                 </div>
+                </Swipe>
               ))}
             </section>
           )}

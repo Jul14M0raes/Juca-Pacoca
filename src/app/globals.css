@@ -24,6 +24,7 @@
   --event-bg: var(--accent-soft);
   --event-text: var(--accent);
   --danger: light-dark(#b2412e, #f2998d);
+  --positive: light-dark(#2e7a4b, #8fd1a6); /* só dinheiro que entra e ações de concluir */
   --holiday: light-dark(#ad5733, #e0a387);
   --reading: light-dark(#6a5aae, #b7a8e0);
   --radius: 12px;
@@ -241,8 +242,9 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .countdown { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 6px; padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
 .countdown:hover { border-color: var(--border-strong); }
 .countdown:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cd-num { font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.cd-num { font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
 .countdown.soon .cd-num { color: var(--holiday); }
+.countdown.urgent .cd-num { color: var(--danger); }
 .cd-unit { font-size: 13px; color: var(--text-2); }
 .cd-title { grid-column: 1 / -1; margin-top: 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cd-date { grid-column: 1 / -1; font-size: 12.5px; color: var(--text-2); }
@@ -279,7 +281,7 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 @container (min-width: 820px) { .proj-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
 .proj { display: grid; gap: 8px; }
 .flow strong { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
-.flow strong.in { color: var(--accent); }
+.flow strong.in { color: var(--positive); }
 .proj-end { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; border-top: 2px solid var(--border-strong); }
 .proj-end strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .proj-end.neg strong { color: var(--danger); }
@@ -297,3 +299,21 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .cat-sum strong { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 .pill-add { border-style: dashed !important; }
+
+/* Gestos: arrastar a linha e toque longo (menu em folha, de baixo) */
+.swipe { position: relative; border-radius: var(--radius); }
+.swipe-fg { position: relative; touch-action: pan-y; transition: transform .2s ease; }
+.swipe-bg { position: absolute; inset: 0; border-radius: var(--radius); display: flex; align-items: center; padding: 0 20px; font-weight: 600; font-size: 14px;
+  color: var(--text-2); background: var(--tag-bg); }
+.swipe-bg.to-right { justify-content: flex-start; }
+.swipe-bg.to-left { justify-content: flex-end; }
+.swipe-bg.armed { color: #fff; background: var(--positive); }
+.swipe-bg.danger.armed { background: var(--danger); }
+.sheet { margin: auto auto 0; width: min(100%, 480px); max-width: 100%; border: 0; border-radius: 16px 16px 0 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: var(--card); color: var(--text); display: none; }
+.sheet[open] { display: grid; gap: 8px; }
+.sheet::backdrop { background: rgb(0 0 0 / .4); }
+.sheet-title { margin: 4px 6px 6px; font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-btn { width: 100%; min-height: 52px; font-size: 16px; }
+.sheet-btn.danger { color: var(--danger); }
+@media (min-width: 768px) { .sheet { margin: auto; border-radius: 16px; } }

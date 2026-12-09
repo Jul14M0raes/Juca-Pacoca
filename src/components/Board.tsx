@@ -1,10 +1,16 @@
 'use client';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { boardColumns, checklistProgress, type Column, COLUMNS } from '@/lib/board';
 import { shortDate } from '@/lib/dates';
 import type { Task } from '@/lib/types';
+import { Swipe } from './Swipe';
 
-const BAR: Record<Column, string> = { todo: 'var(--text-2)', doing: 'var(--accent)', done: '#a7c49a' };
+// Arrastar com o mouse só onde há mouse: no celular o toque longo abre o menu e o arrasto conclui.
+const fineQuery = '(pointer: fine)';
+const subscribeFine = (cb: () => void) => { const m = matchMedia(fineQuery); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
+const useFinePointer = () => useSyncExternalStore(subscribeFine, () => matchMedia(fineQuery).matches, () => true);
+
+const BAR: Record<Column, string> = { todo: 'var(--text-2)', doing: 'var(--accent)', done: 'var(--positive)' };
 
 // Quadro kanban de um projeto. Mover: botões ‹ › (toque) ou arrastar (mouse).
 export function Board({ tasks, today, onMove, onOpen, editingId, renderEditor, footer }: {
@@ -20,6 +26,7 @@ export function Board({ tasks, today, onMove, onOpen, editingId, renderEditor, f
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<Column | null>(null);
   const byId = (id: string) => tasks.find((t) => t.id === id);
+  const fine = useFinePointer();
 
   return (
     <div className="board">
@@ -36,8 +43,14 @@ export function Board({ tasks, today, onMove, onOpen, editingId, renderEditor, f
           <h2><span className="bar" style={{ '--c': BAR[col.id] } as React.CSSProperties} />{col.label}<span className="count">{cols[col.id].length}</span></h2>
 
           {cols[col.id].map((t) => editingId === t.id ? <div key={t.id}>{renderEditor(t)}</div> : (
-            <article key={t.id} className={['kcard', col.id === 'done' && 'is-done', dragId === t.id && 'dragging'].filter(Boolean).join(' ')}
-              draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); setDragId(t.id); }}
+            <Swipe key={t.id} title={t.title}
+              right={col.id !== 'done' ? { label: '✓ Concluir', run: () => onMove(t, 'done') } : undefined}
+              menu={[
+                { label: 'Editar', run: () => onOpen(t) },
+                ...COLUMNS.filter((c) => c.id !== col.id).map((c) => ({ label: c.id === 'done' ? '✓ Concluir' : `Mover para ${c.label}`, run: () => onMove(t, c.id) })),
+              ]}>
+            <article className={['kcard', col.id === 'done' && 'is-done', dragId === t.id && 'dragging'].filter(Boolean).join(' ')}
+              draggable={fine} onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); setDragId(t.id); }}
               onDragEnd={() => { setDragId(null); setOver(null); }}>
               <div className="row" style={{ alignItems: 'flex-start' }}>
                 {col.id !== 'done' && <button type="button" className="check" aria-label={`Concluir ${t.title}`} onClick={() => onMove(t, 'done')} style={{ marginTop: 1 }} />}
@@ -55,6 +68,7 @@ export function Board({ tasks, today, onMove, onOpen, editingId, renderEditor, f
                 </span>
               </div>
             </article>
+            </Swipe>
           ))}
 
           {col.id === 'todo' && footer}

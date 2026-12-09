@@ -182,7 +182,7 @@ export default function Home() {
           <h2 className="section-label">Prazos</h2>
           <div className="countdowns">
             {deadlines.map((d) => (
-              <Link key={d.id} href={`/agenda?date=${d.date}`} className={`countdown${d.days <= 7 ? ' soon' : ''}`}>
+              <Link key={d.id} href={`/agenda?date=${d.date}`} className={`countdown${d.days <= 2 ? ' urgent' : d.days <= 7 ? ' soon' : ''}`}>
                 <span className="cd-num">{d.days === 0 ? 'hoje' : d.days}</span>
                 <span className="cd-unit">{d.days === 0 ? '' : d.days === 1 ? 'dia' : 'dias'}</span>
                 <span className="cd-title">{d.title}</span>

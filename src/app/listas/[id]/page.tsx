@@ -12,6 +12,7 @@ import {
 } from '@/lib/db';
 import { compressImage } from '@/lib/compress';
 import type { LinkItem, List, Note, Task } from '@/lib/types';
+import { Swipe } from '@/components/Swipe';
 
 type Tab = 'quadro' | 'links' | 'notas';
 
@@ -137,10 +138,13 @@ export default function ListaPage() {
         <section className={tab === 'links' ? 'on' : ''}>
           <h2 className="section-label">Links</h2>
           {links.map((l) => (
-            <div key={l.id} className="card row">
+            <Swipe key={l.id} title={l.title} left={{ label: 'Apagar', danger: true, run: run(() => deleteLink(l.id)) }}
+              menu={[{ label: 'Abrir', run: () => window.open(l.url, '_blank', 'noopener') }, { label: 'Apagar', danger: true, run: run(() => deleteLink(l.id)) }]}>
+            <div className="card row">
               <a href={l.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{l.title}</a>
               <button type="button" className="btn" aria-label={`Apagar link ${l.title}`} onClick={run(() => deleteLink(l.id))}>×</button>
             </div>
+            </Swipe>
           ))}
           <button type="button" className="btn btn-dashed" onClick={addLink}>+ Novo link</button>
         </section>
