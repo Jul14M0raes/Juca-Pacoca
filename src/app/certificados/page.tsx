@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pills } from '@/components/Pills';
 import { fromISO, todayISO } from '@/lib/dates';
+import { compressImage, formatBytes, MAX_UPLOAD } from '@/lib/compress';
 import { certificateUrl, deleteCertificate, listCertificates, saveCertificate } from '@/lib/db';
 import type { Certificate } from '@/lib/types';
 
@@ -81,7 +82,19 @@ function CertEditor({ initial, onSave, onCancel, onDelete }: {
   const [date, setDate] = useState(initial.date ?? todayISO());
   const [hours, setHours] = useState(initial.hours == null ? '' : String(initial.hours).replace('.', ','));
   const [file, setFile] = useState<File | null>(null);
+  const [fileInfo, setFileInfo] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Compacta a foto na hora em que ela é escolhida e mostra quanto diminuiu.
+  async function pick(f: File | null) {
+    setFile(null); setFileInfo('');
+    if (!f) return;
+    setFileInfo('Compactando…');
+    const small = await compressImage(f).catch(() => f);
+    if (small.size > MAX_UPLOAD) { setFileInfo(`Arquivo muito grande (${formatBytes(small.size)}). O limite é ${formatBytes(MAX_UPLOAD)}.`); return; }
+    setFile(small);
+    setFileInfo(small === f ? `${formatBytes(f.size)}` : `Foto compactada: ${formatBytes(f.size)} → ${formatBytes(small.size)}`);
+  }
   const h = parseFloat(hours.replace(',', '.'));
   return (
     <form className="card" style={{ display: 'grid', gap: 16, marginTop: 16 }}
@@ -101,10 +114,11 @@ function CertEditor({ initial, onSave, onCancel, onDelete }: {
       </div>
       <label className="field">
         <span>{initial.file_path ? 'Trocar arquivo (PDF ou foto)' : 'Arquivo (PDF ou foto)'}</span>
-        <input className="input" type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input className="input" type="file" accept="application/pdf,image/*" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
       </label>
+      {fileInfo && <p className="muted" style={{ margin: 0 }}>{fileInfo}</p>}
       <div className="row">
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
+        <button className="btn btn-primary" disabled={busy || fileInfo === 'Compactando…'}>{busy ? 'Salvando…' : 'Salvar'}</button>
         <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
         {onDelete && <button type="button" className="btn" onClick={onDelete} style={{ marginLeft: 'auto' }}>Apagar</button>}
       </div>

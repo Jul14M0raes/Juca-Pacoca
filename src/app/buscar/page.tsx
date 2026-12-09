@@ -17,6 +17,7 @@ function hrefOf(r: SearchResult): string {
     case 'evento': return `/agenda?date=${r.subtitle}`;
     case 'rotina': return `/rotinas/nova?id=${r.id}`;
     case 'caixa': return '/caixa';
+    case 'anotacao': return r.list_id ? `/listas/${r.list_id}` : '/anotacoes';
     case 'conta_pagar': case 'assinatura': return '/dinheiro';
     case 'certificado': return '/certificados';
     default: return r.list_id ? `/listas/${r.list_id}` : '/';

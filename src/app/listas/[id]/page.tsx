@@ -2,13 +2,15 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Board } from '@/components/Board';
+import { NoteCard } from '@/components/NoteCard';
 import { TaskForm } from '@/components/TaskForm';
 import { COLOR_LABELS, type ColorName, listColor, PALETTE } from '@/lib/board';
 import { todayISO } from '@/lib/dates';
 import {
   deleteLink, deleteList, deleteNote, deleteTask, listLinks, listLists, listNotes, listTasksByList,
-  moveTask, renameList, saveLink, saveNote, saveTask, setListColor,
+  coverUrls, moveTask, removeListCover, renameList, saveLink, saveNote, saveTask, setListColor, setListCover,
 } from '@/lib/db';
+import { compressImage } from '@/lib/compress';
 import type { LinkItem, List, Note, Task } from '@/lib/types';
 
 type Tab = 'quadro' | 'links' | 'notas';
@@ -18,6 +20,8 @@ export default function ListaPage() {
   const router = useRouter();
   const [list, setList] = useState<List | null>(null);
   const [picking, setPicking] = useState(false);
+  const [cover, setCover] = useState<string | null>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -29,7 +33,9 @@ export default function ListaPage() {
   const load = useCallback(async () => {
     try {
       const [ls, ts, lk, ns] = await Promise.all([listLists(), listTasksByList(id), listLinks(id), listNotes(id)]);
-      setList(ls.find((l) => l.id === id) ?? null);
+      const l = ls.find((x) => x.id === id) ?? null;
+      setList(l);
+      setCover(l?.cover_path ? (await coverUrls([l.cover_path]))[l.cover_path] ?? null : null);
       setTasks(ts); setLinks(lk); setNotes(ns);
     } catch {
       setError('Sem conexão: não deu para carregar a lista.');
@@ -73,8 +79,17 @@ export default function ListaPage() {
     </div>
   );
 
+  async function pickCover(f: File | undefined) {
+    if (!f || !list) return;
+    const small = await compressImage(f, 1600, 0.8).catch(() => f);
+    await run(() => setListCover(list, small))();
+  }
+
   return (
     <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- foto já compactada no envio; link assinado do Supabase */}
+      {cover && <img className="cover" src={cover} alt="" />}
+      <input ref={coverInput} type="file" accept="image/*" hidden onChange={(e) => { pickCover(e.target.files?.[0]); e.target.value = ''; }} />
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div className="row">
           <span className="dot" style={{ '--c': color, width: 14, height: 14 } as React.CSSProperties} aria-hidden="true" />
@@ -82,6 +97,8 @@ export default function ListaPage() {
         </div>
         <div className="row">
           <button type="button" className="btn" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>Cor</button>
+          <button type="button" className="btn" onClick={() => coverInput.current?.click()}>{list?.cover_path ? 'Trocar capa' : 'Capa'}</button>
+          {list?.cover_path && <button type="button" className="btn" onClick={() => confirm('Tirar a foto de capa?') && run(() => removeListCover(list))()}>Tirar capa</button>}
           <button type="button" className="btn" onClick={rename}>Renomear</button>
           <button type="button" className="btn" onClick={remove}>Apagar</button>
         </div>
@@ -135,52 +152,5 @@ export default function ListaPage() {
         </section>
       </div>
     </>
-  );
-}
-
-// Salva sozinha: 800 ms depois de parar de digitar, ao sair do campo e quando o app vai para o fundo.
-function NoteCard({ note, onError, onDelete }: { note: Note; onError: (m: string) => void; onDelete: () => void }) {
-  const [title, setTitle] = useState(note.title);
-  const [body, setBody] = useState(note.body);
-  const latest = useRef({ title: note.title, body: note.body });
-  const saved = useRef({ title: note.title, body: note.body });
-  const queue = useRef(Promise.resolve());
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const persist = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    const next = { ...latest.current };
-    if (next.title === saved.current.title && next.body === saved.current.body) return;
-    saved.current = next;
-    // Uma gravação por vez, em ordem: a mais nova sempre vence.
-    queue.current = queue.current.then(() =>
-      saveNote({ id: note.id, list_id: note.list_id, title: next.title.trim() || 'Sem título', body: next.body }).then(
-        () => {},
-        () => { saved.current = { title: '', body: ' ' }; onError('A anotação não salvou. Confira a conexão.'); },
-      ));
-  }, [note.id, note.list_id, onError]);
-
-  useEffect(() => {
-    const hide = () => { if (document.visibilityState === 'hidden') persist(); };
-    document.addEventListener('visibilitychange', hide);
-    window.addEventListener('pagehide', persist);
-    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', persist); persist(); };
-  }, [persist]);
-
-  const change = (patch: Partial<{ title: string; body: string }>) => {
-    latest.current = { ...latest.current, ...patch };
-    if (patch.title !== undefined) setTitle(patch.title);
-    if (patch.body !== undefined) setBody(patch.body);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(persist, 800);
-  };
-  return (
-    <div className="card" style={{ display: 'grid', gap: 8 }}>
-      <div className="row">
-        <input className="input" aria-label="Título da anotação" value={title} onChange={(e) => change({ title: e.target.value })} onBlur={persist} />
-        <button type="button" className="btn" aria-label={`Apagar anotação ${title}`} onClick={() => confirm('Apagar esta anotação?') && onDelete()}>×</button>
-      </div>
-      <textarea className="input" aria-label="Texto da anotação" value={body} onChange={(e) => change({ body: e.target.value })} onBlur={persist} />
-    </div>
   );
 }

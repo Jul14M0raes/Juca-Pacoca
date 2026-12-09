@@ -4,7 +4,7 @@ export type Repeat =
   | { kind: 'monthly'; day: number } // 1..31, ancorado nesse dia
   | { kind: 'every'; days: number }; // a cada N dias
 
-export type List = { id: string; name: string; color?: string | null }; // color: nome da paleta em board.ts
+export type List = { id: string; name: string; color?: string | null; cover_path?: string | null }; // color: nome da paleta em board.ts; cover_path: foto no bucket anexos
 
 export type Task = {
   id: string;
@@ -51,7 +51,7 @@ export type RoutineException = { routine_id: string; original_date: string; new_
 
 export type InboxItem = { id: string; client_id: string; text: string; url: string | null; created_at: string };
 export type LinkItem = { id: string; list_id: string; title: string; url: string };
-export type Note = { id: string; list_id: string; title: string; body: string };
+export type Note = { id: string; list_id: string | null; title: string; body: string; created_at?: string };
 export type Account = { id: string; service: string; url: string | null; login: string | null; note: string | null };
 
 // Fase 2: dinheiro e certificados. amount null = valor varia (perguntado ao pagar).

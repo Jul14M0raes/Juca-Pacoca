@@ -37,7 +37,7 @@ export async function listInbox(): Promise<InboxItem[]> {
 export const deleteInbox = (id: string) => remove('inbox', id);
 
 export async function listLists(): Promise<List[]> {
-  return check(await supabase.from('lists').select('id, name, color').order('name')) ?? [];
+  return check(await supabase.from('lists').select('id, name, color, cover_path').order('name')) ?? [];
 }
 export const saveList = (l: Partial<List>) => save<List>('lists', l);
 export const saveTask = (t: Partial<Task>) => changed(save<Task>('tasks', t));
@@ -103,6 +103,10 @@ export async function listTasksByList(listId: string): Promise<Task[]> {
 export async function listLinks(listId: string): Promise<LinkItem[]> {
   return check(await supabase.from('links').select('id, list_id, title, url').eq('list_id', listId).order('created_at')) ?? [];
 }
+// Todas as anotações, das mais novas para as mais antigas (tela Anotações).
+export async function listAllNotes(): Promise<Note[]> {
+  return check(await supabase.from('notes').select('id, list_id, title, body, created_at').order('created_at', { ascending: false })) ?? [];
+}
 export async function listNotes(listId: string): Promise<Note[]> {
   return check(await supabase.from('notes').select('id, list_id, title, body').eq('list_id', listId).order('created_at')) ?? [];
 }
@@ -113,6 +117,10 @@ export const deleteList = (id: string) => remove('lists', id);
 export const deleteTask = (id: string) => changed(remove('tasks', id));
 export const deleteLink = (id: string) => remove('links', id);
 export const deleteNote = (id: string) => remove('notes', id);
+// Troca só a lista (upsert com colunas faltando esbarraria no "not null" do título).
+export async function moveNote(id: string, listId: string | null): Promise<void> {
+  check(await supabase.from('notes').update({ list_id: listId }).eq('id', id));
+}
 
 // Contagem por lista para a tela Listas: tarefas em aberto e links.
 export async function countsByList(): Promise<Record<string, { tasks: number; links: number }>> {
@@ -223,4 +231,31 @@ async function changed<T>(p: Promise<T>): Promise<T> {
   const r = await p;
   syncSoon();
   return r;
+}
+
+// Capa da lista: foto (já compactada) no bucket privado "anexos", pasta da usuária.
+async function userId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  return data.session!.user.id;
+}
+export async function setListCover(list: List, file: File): Promise<void> {
+  const path = `${await userId()}/capas/${crypto.randomUUID()}.${file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  check(await supabase.storage.from('anexos').upload(path, file, { contentType: file.type }));
+  try {
+    check(await supabase.from('lists').update({ cover_path: path }).eq('id', list.id));
+  } catch (e) {
+    await supabase.storage.from('anexos').remove([path]);
+    throw e;
+  }
+  if (list.cover_path) await supabase.storage.from('anexos').remove([list.cover_path]);
+}
+export async function removeListCover(list: List): Promise<void> {
+  check(await supabase.from('lists').update({ cover_path: null }).eq('id', list.id));
+  if (list.cover_path) await supabase.storage.from('anexos').remove([list.cover_path]);
+}
+// Links temporários (1 hora) das capas, por caminho.
+export async function coverUrls(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const rows = check(await supabase.storage.from('anexos').createSignedUrls(paths, 3600)) ?? [];
+  return Object.fromEntries(rows.filter((r) => r.signedUrl && r.path).map((r) => [r.path!, r.signedUrl!]));
 }

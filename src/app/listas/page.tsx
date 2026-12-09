@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { listColor } from '@/lib/board';
 import { routineEndDate, routineSessions } from '@/lib/routine';
 import { addDaysISO, todayISO } from '@/lib/dates';
-import { countsByList, listLists, loadAgendaData, saveList } from '@/lib/db';
+import { countsByList, coverUrls, listLists, loadAgendaData, saveList } from '@/lib/db';
 import type { AgendaData, List } from '@/lib/types';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -14,9 +14,13 @@ export default function Listas() {
   const [counts, setCounts] = useState<Record<string, { tasks: number; links: number }>>({});
   const [agenda, setAgenda] = useState<AgendaData | null>(null);
   const [error, setError] = useState('');
+  const [covers, setCovers] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    listLists().then(setLists).catch(() => setError('Sem conexão: não deu para carregar as listas.'));
+    listLists().then((ls) => {
+      setLists(ls);
+      coverUrls(ls.flatMap((l) => (l.cover_path ? [l.cover_path] : []))).then(setCovers).catch(() => {});
+    }).catch(() => setError('Sem conexão: não deu para carregar as listas.'));
     countsByList().then(setCounts).catch(() => {});
     loadAgendaData().then(setAgenda).catch(() => {});
   }, []);
@@ -42,20 +46,23 @@ export default function Listas() {
     <>
       <h1>Listas</h1>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-      <div style={{ display: 'grid', gap: 8, margin: '12px 0' }}>
+      <div className="tiles" style={{ margin: '12px 0' }}>
         {lists?.map((l) => {
           const c = counts[l.id] ?? { tasks: 0, links: 0 };
           return (
-            <Link key={l.id} href={`/listas/${l.id}`} className="card" style={{ justifyContent: 'flex-start' }}>
-              <span className="dot" style={{ '--c': listColor(l) } as React.CSSProperties} aria-hidden="true" />
-              <div>
-                <div>{l.name}</div>
-                <div className="sub">{plural(c.tasks, 'tarefa', 'tarefas')} · {plural(c.links, 'link', 'links')}</div>
-              </div>
+            <Link key={l.id} href={`/listas/${l.id}`} className="tile" style={{ '--c': listColor(l) } as React.CSSProperties}>
+              {l.cover_path && covers[l.cover_path]
+                // eslint-disable-next-line @next/next/no-img-element -- foto já compactada no envio; link assinado do Supabase
+                ? <img className="tile-cover" src={covers[l.cover_path]} alt="" />
+                : <span className="tile-cover tile-blank" aria-hidden="true">{l.name.slice(0, 1).toUpperCase()}</span>}
+              <span className="tile-body">
+                <span className="row" style={{ gap: 8 }}><span className="dot" aria-hidden="true" /><strong>{l.name}</strong></span>
+                <span className="sub">{plural(c.tasks, 'tarefa', 'tarefas')} · {plural(c.links, 'link', 'links')}</span>
+              </span>
             </Link>
           );
         })}
-        <button type="button" className="btn btn-dashed" onClick={create}>+ Nova lista</button>
+        <button type="button" className="btn btn-dashed tile-new" onClick={create}>+ Nova lista</button>
       </div>
 
       {active.length > 0 && (
