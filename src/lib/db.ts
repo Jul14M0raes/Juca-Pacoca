@@ -2,6 +2,7 @@ import type { QueuedCapture } from './capture';
 import { type Column, movePatch } from './board';
 import { hhmm } from './dates';
 import { monthKey } from './money';
+import type { CustomCategory } from './expenses';
 import { computeReminders } from './reminders';
 import type { Account, AgendaData, Bill, Certificate, EventItem, Expense, Income, IncomeReceipt, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
 import { supabase } from './supabase';
@@ -206,8 +207,20 @@ export async function addExpense(e: Omit<Expense, 'id'>): Promise<void> {
   check(await supabase.from('expenses').insert(e));
   await adjustBalance(-e.amount);
 }
-export async function setExpenseCategory(id: string, category: string): Promise<void> {
-  check(await supabase.from('expenses').update({ category }).eq('id', id));
+// Editar: o saldo muda só a diferença de valor.
+export async function updateExpense(prev: Expense, next: Omit<Expense, 'id'>): Promise<void> {
+  check(await supabase.from('expenses').update(next).eq('id', prev.id));
+  await adjustBalance(prev.amount - next.amount);
+}
+
+// Categorias criadas pela dona. Apagar uma manda os gastos dela para "Outros".
+export async function listCategories(): Promise<CustomCategory[]> {
+  return check(await supabase.from('expense_categories').select('id, name, keywords').order('name')) ?? [];
+}
+export const saveCategory = (c: Partial<CustomCategory>) => save<CustomCategory>('expense_categories', c);
+export async function deleteCategory(id: string): Promise<void> {
+  check(await supabase.from('expenses').update({ category: 'outros' }).eq('category', id));
+  check(await supabase.from('expense_categories').delete().eq('id', id));
 }
 export async function deleteExpense(e: Expense): Promise<void> {
   check(await supabase.from('expenses').delete().eq('id', e.id));

@@ -19,9 +19,22 @@ const KEYWORDS: [Category, string[]][] = [
 ];
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function guessCategory(description: string): Category {
-  const words = norm(description).split(/[^a-z0-9]+/);
+// Categoria criada por mim: o nome dela e as palavras-chave (separadas por vírgula) também adivinham.
+export type CustomCategory = { id: string; name: string; keywords: string };
+
+export function guessCategory(description: string, mine: CustomCategory[] = []): string {
+  const words = norm(description).split(/[^a-z0-9]+/).filter(Boolean);
+  const text = ` ${words.join(' ')} `;
+  // As minhas vêm primeiro; aceitam expressão de mais de uma palavra ("conta de luz").
+  for (const c of mine) {
+    const keys = [c.name, ...c.keywords.split(',')].map((k) => norm(k).split(/[^a-z0-9]+/).filter(Boolean).join(' ')).filter(Boolean);
+    if (keys.some((k) => text.includes(` ${k} `))) return c.id;
+  }
   return KEYWORDS.find(([, keys]) => keys.some((k) => words.includes(k)))?.[0] ?? 'outros';
+}
+
+export function categoryLabel(key: string, mine: CustomCategory[] = []): string {
+  return CATEGORIES[key as Category] ?? mine.find((c) => c.id === key)?.name ?? CATEGORIES.outros;
 }
 
 // O último número do texto é o valor; o resto é a descrição.

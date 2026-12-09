@@ -3,16 +3,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pills } from '@/components/Pills';
 import { fromISO, monthName, todayISO } from '@/lib/dates';
 import {
-  addExpense, deleteBill, deleteExpense, deleteIncome, deleteSubscription, getBalance, listExpenses, listIncomes, listReceipts, loadAgendaData, payBill,
-  receiveIncome, saveBill, saveIncome, saveSubscription, setBalance, setExpenseCategory, unpayBill, unreceiveIncome,
+  addExpense, deleteBill, deleteCategory, listCategories, saveCategory, updateExpense, deleteExpense, deleteIncome, deleteSubscription, getBalance, listExpenses, listIncomes, listReceipts, loadAgendaData, payBill,
+  receiveIncome, saveBill, saveIncome, saveSubscription, setBalance, unpayBill, unreceiveIncome,
 } from '@/lib/db';
-import { byCategory, type Category, CATEGORIES, guessCategory, parseExpense } from '@/lib/expenses';
+import { byCategory, type Category, CATEGORIES, categoryLabel, type CustomCategory, guessCategory, parseExpense } from '@/lib/expenses';
 import { amountText, askAmount, billDueDate, brl, parseBRL, paymentOf } from '@/lib/money';
 import { type Flow, incomeDate, type MoneyData, type MonthProjection, projectMonths, simulate } from '@/lib/projection';
 import type { Bill, Expense, Income, Subscription } from '@/lib/types';
 
 type Tab = 'mes' | 'simular' | 'cadastros';
-type Reg = 'contas' | 'assinaturas' | 'entradas';
+type Reg = 'contas' | 'assinaturas' | 'entradas' | 'categorias';
 const REMIND = [
   { value: null, label: 'Nenhum' }, { value: 0, label: 'No dia' },
   { value: 1, label: '1 dia antes' }, { value: 3, label: '3 dias antes' },
@@ -40,12 +40,15 @@ export default function Dinheiro() {
   // Gasto rápido
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [spent, setSpent] = useState('');
-  const [category, setCategory] = useState<Category | null>(null); // null = adivinhar pelo texto
+  const [category, setCategory] = useState<string | null>(null); // null = adivinhar pelo texto
+  const [cats, setCats] = useState<CustomCategory[]>([]);
+  const [editingExpense, setEditingExpense] = useState<string | null>(null);
+  const [cat, setCatEdit] = useState<Partial<CustomCategory> | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [agenda, incomes, receipts, bal, exps] = await Promise.all([loadAgendaData(), listIncomes(), listReceipts(), getBalance(), listExpenses(`${todayISO().slice(0, 7)}-01`)]);
-      setExpenses(exps);
+      const [agenda, incomes, receipts, bal, exps, myCats] = await Promise.all([loadAgendaData(), listIncomes(), listReceipts(), getBalance(), listExpenses(`${todayISO().slice(0, 7)}-01`), listCategories()]);
+      setExpenses(exps); setCats(myCats);
       setMoney({ bills: agenda.bills ?? [], payments: agenda.payments ?? [], subscriptions: agenda.subscriptions ?? [], incomes, receipts });
       setBal(bal);
     } catch {
@@ -64,7 +67,7 @@ export default function Dinheiro() {
 
   const run = async (fn: () => Promise<unknown>) => {
     setError('');
-    try { await fn(); setBill(null); setSub(null); setIncome(null); setEditingBalance(false); await load(); }
+    try { await fn(); setBill(null); setSub(null); setIncome(null); setEditingBalance(false); setEditingExpense(null); setCatEdit(null); await load(); }
     catch { setError('Não salvou. Confira a conexão e tente de novo.'); }
   };
 
@@ -86,12 +89,20 @@ export default function Dinheiro() {
     if (amount !== null) run(() => receiveIncome(f.id, f.date, amount));
   }
   const parsed = parseExpense(spent);
-  const cat: Category = category ?? (parsed ? guessCategory(parsed.description) : 'outros');
+  const guessed = category ?? (parsed ? guessCategory(parsed.description, cats) : 'outros');
+  // Todas as categorias: as do app e as minhas.
+  const allCats: [string, string][] = [...(Object.keys(CATEGORIES) as Category[]).map((c): [string, string] => [c, CATEGORIES[c]]), ...cats.map((c): [string, string] => [c.id, c.name])];
+  async function quickCategory() {
+    const name = prompt('Nome da nova categoria')?.trim();
+    if (!name) return;
+    try { const c = await saveCategory({ name, keywords: '' }); setCats((cs) => [...cs, c]); setCategory(c.id); }
+    catch { setError('Não deu para criar a categoria (já existe uma com esse nome?).'); }
+  }
   function saveExpense(e: React.FormEvent) {
     e.preventDefault();
     if (!parsed) return;
     run(async () => {
-      await addExpense({ date: today!, description: parsed.description, amount: parsed.amount, category: cat });
+      await addExpense({ date: today!, description: parsed.description, amount: parsed.amount, category: guessed });
       setSpent(''); setCategory(null);
     });
   }
@@ -177,9 +188,10 @@ export default function Dinheiro() {
                 ? <div className="spend-preview">
                     <span>{parsed.description} · <strong>{brl(parsed.amount)}</strong></span>
                     <div className="cats" role="radiogroup" aria-label="Categoria">
-                      {(Object.keys(CATEGORIES) as Category[]).map((c) => (
-                        <button key={c} type="button" role="radio" aria-checked={cat === c} className={cat === c ? 'pill on' : 'pill'} onClick={() => setCategory(c)}>{CATEGORIES[c]}</button>
+                      {allCats.map(([c, label]) => (
+                        <button key={c} type="button" role="radio" aria-checked={guessed === c} className={guessed === c ? 'pill on' : 'pill'} onClick={() => setCategory(c)}>{label}</button>
                       ))}
+                      <button type="button" className="pill pill-add" onClick={quickCategory}>+ Nova</button>
                     </div>
                   </div>
                 : <span className="muted">Coloque o valor, ex.: “mercado 45,90”.</span>
@@ -188,6 +200,33 @@ export default function Dinheiro() {
           {balance === null && <p className="muted">Comece dizendo quanto tem hoje. A partir daí o app projeta este mês e o próximo.</p>}
           {balance && <div className="proj-grid">{monthBlock(real[0], true)}{monthBlock(real[1], false)}</div>}
 
+          {(() => {
+            // Entradas já recebidas neste mês (a projeção só mostra as que faltam).
+            const got = money.receipts.filter((r) => r.month === `${today.slice(0, 7)}-01`)
+              .map((r) => ({ r, i: money.incomes.find((x) => x.id === r.income_id) }))
+              .filter((x): x is { r: typeof x.r; i: Income } => !!x.i)
+              .map(({ r, i }) => ({ i, amount: r.amount ?? i.amount, date: incomeDate(i, y, m) ?? r.month }))
+              .sort((a, b) => b.date.localeCompare(a.date));
+            if (!got.length) return null;
+            const total = Math.round(got.reduce((s, g) => s + g.amount, 0) * 100) / 100;
+            return (
+              <section className="proj" style={{ marginTop: 20 }}>
+                <h2 className="section-label">Entradas de {monthName(m)} <span>{brl(total)}</span></h2>
+                {got.map(({ i, amount, date }) => (
+                  <div key={i.id} className="card row flow">
+                    <button type="button" className="plain" style={{ flex: 1, minWidth: 0, textAlign: 'left' }}
+                      onClick={() => { setTab('cadastros'); setReg('entradas'); setIncome(i); }} aria-label={`Editar ${i.name}`}>
+                      <div>{i.name}</div>
+                      <div className="sub">{ddmm(date)} · recebida</div>
+                    </button>
+                    <strong className="in">+ {brl(amount)}</strong>
+                    <button type="button" className="btn" onClick={() => confirm(`Desfazer o recebimento de ${i.name}? O valor sai do seu saldo.`) && run(() => unreceiveIncome(i.id, date))}>Desfazer</button>
+                  </div>
+                ))}
+              </section>
+            );
+          })()}
+
           {expenses.length > 0 && (
             <section className="proj" style={{ marginTop: 20 }}>
               <h2 className="section-label">Gastos de {monthName(fromISO(today).getMonth() + 1)} <span>{brl(monthSpent)}</span></h2>
@@ -195,25 +234,21 @@ export default function Dinheiro() {
                 {byCategory(expenses).map(([c, v]) => (
                   <span key={c} className="cat-sum">
                     <span className="cat-bar" style={{ width: `${Math.max(6, (v / monthSpent) * 100)}%` }} />
-                    <span>{CATEGORIES[c as Category] ?? c}</span><strong>{brl(v)}</strong>
+                    <span>{categoryLabel(c, cats)}</span><strong>{brl(v)}</strong>
                   </span>
                 ))}
               </div>
-              {expenses.map((x) => (
+              {expenses.map((x) => editingExpense === x.id ? (
+                <ExpenseEditor key={x.id} initial={x} categories={allCats} onCancel={() => setEditingExpense(null)}
+                  onSave={(next) => run(() => updateExpense(x, next))}
+                  onDelete={() => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x))} />
+              ) : (
                 <div key={x.id} className="card row flow">
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <button type="button" className="plain" style={{ flex: 1, minWidth: 0, textAlign: 'left' }} onClick={() => setEditingExpense(x.id)} aria-label={`Editar ${x.description}`}>
                     <div>{x.description}</div>
-                    <div className="sub">
-                      {ddmm(x.date)} ·{' '}
-                      <select className="cat-select" aria-label={`Categoria de ${x.description}`} value={x.category}
-                        onChange={(e) => run(() => setExpenseCategory(x.id, e.target.value))}>
-                        {(Object.keys(CATEGORIES) as Category[]).map((c) => <option key={c} value={c}>{CATEGORIES[c]}</option>)}
-                      </select>
-                    </div>
-                  </div>
+                    <div className="sub">{ddmm(x.date)} · {categoryLabel(x.category, cats)}</div>
+                  </button>
                   <strong className="out">− {brl(x.amount)}</strong>
-                  <button type="button" className="btn" aria-label={`Apagar ${x.description}`}
-                    onClick={() => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x))}>×</button>
                 </div>
               ))}
             </section>
@@ -261,7 +296,7 @@ export default function Dinheiro() {
       {tab === 'cadastros' && (
         <>
           <Pills<Reg> label="Cadastro" value={reg} onChange={setReg} options={[
-            { value: 'contas', label: 'Contas fixas' }, { value: 'assinaturas', label: 'Assinaturas' }, { value: 'entradas', label: 'Entradas' },
+            { value: 'contas', label: 'Contas fixas' }, { value: 'assinaturas', label: 'Assinaturas' }, { value: 'entradas', label: 'Entradas' }, { value: 'categorias', label: 'Categorias' },
           ]} />
           {reg === 'contas' && (
             <section style={{ display: 'grid', gap: 8 }}>
@@ -300,6 +335,20 @@ export default function Dinheiro() {
               {sub && <SubEditor key={sub.id ?? 'nova'} initial={sub} onCancel={() => setSub(null)}
                 onSave={(s) => run(() => saveSubscription(s))}
                 onDelete={sub.id ? () => confirm(`Apagar ${sub.name}?`) && run(() => deleteSubscription(sub.id!)) : undefined} />}
+            </section>
+          )}
+          {reg === 'categorias' && (
+            <section style={{ display: 'grid', gap: 8 }}>
+              <p className="muted" style={{ margin: 0 }}>As do app: {Object.values(CATEGORIES).join(', ')}. Abaixo, as suas. As palavras-chave fazem o app adivinhar a categoria quando você digita o gasto.</p>
+              {cats.map((c) => cat?.id === c.id ? null : (
+                <button key={c.id} type="button" className="card plain" onClick={() => setCatEdit(c)} aria-label={`Editar ${c.name}`}>
+                  <span style={{ textAlign: 'left' }}><div>{c.name}</div><div className="sub">{c.keywords.trim() ? `palavras: ${c.keywords}` : 'sem palavras-chave'}</div></span>
+                </button>
+              ))}
+              {!cat && <button type="button" className="btn btn-dashed" onClick={() => setCatEdit({})}>+ Nova categoria</button>}
+              {cat && <CategoryEditor key={cat.id ?? 'nova'} initial={cat} onCancel={() => setCatEdit(null)}
+                onSave={(c) => run(() => saveCategory(c))}
+                onDelete={cat.id ? () => confirm(`Apagar a categoria ${cat.name}? Os gastos dela vão para “Outros”.`) && run(() => deleteCategory(cat.id!)) : undefined} />}
             </section>
           )}
           {reg === 'entradas' && (
@@ -426,6 +475,49 @@ function IncomeEditor({ initial, onSave, onCancel, onDelete }: {
           <input className="input" type="date" min={date} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       )}
       {end && end < date && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>O fim precisa ser depois do primeiro recebimento.</p>}
+      <Buttons onCancel={onCancel} onDelete={onDelete} />
+    </form>
+  );
+}
+
+function ExpenseEditor({ initial, categories, onSave, onCancel, onDelete }: {
+  initial: Expense; categories: [string, string][]; onSave: (e: Omit<Expense, 'id'>) => void; onCancel: () => void; onDelete: () => void;
+}) {
+  const [description, setDescription] = useState(initial.description);
+  const [amount, setAmount] = useState(amountText(initial.amount));
+  const [date, setDate] = useState(initial.date);
+  const [category, setCategory] = useState(initial.category);
+  const value = parseBRL(amount);
+  return (
+    <form className="card" style={{ display: 'grid', gap: 14 }}
+      onSubmit={(e) => { e.preventDefault(); if (description.trim() && value && date) onSave({ description: description.trim(), amount: value, date, category }); }}>
+      <label className="field"><span>Nome do gasto</span><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} required autoFocus /></label>
+      <div className="row" style={{ alignItems: 'end' }}>
+        <label className="field" style={{ flex: 1 }}><span>Valor</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+        <label className="field" style={{ flex: 1 }}><span>Data</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
+      </div>
+      <label className="field"><span>Categoria</span>
+        <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
+          {!categories.some(([k]) => k === category) && <option value={category}>Outros</option>}
+          {categories.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </label>
+      <Buttons onCancel={onCancel} onDelete={onDelete} />
+    </form>
+  );
+}
+
+function CategoryEditor({ initial, onSave, onCancel, onDelete }: {
+  initial: Partial<CustomCategory>; onSave: (c: Partial<CustomCategory>) => void; onCancel: () => void; onDelete?: () => void;
+}) {
+  const [name, setName] = useState(initial.name ?? '');
+  const [keywords, setKeywords] = useState(initial.keywords ?? '');
+  return (
+    <form className="card" style={{ display: 'grid', gap: 14 }}
+      onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ ...initial, name: name.trim(), keywords: keywords.trim() }); }}>
+      <label className="field"><span>Nome da categoria</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Dízimo, pets, presentes…" required autoFocus /></label>
+      <label className="field"><span>Palavras-chave (separadas por vírgula, opcional)</span>
+        <input className="input" value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="igreja, oferta" /></label>
       <Buttons onCancel={onCancel} onDelete={onDelete} />
     </form>
   );

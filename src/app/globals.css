@@ -295,4 +295,5 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .cat-sum > * { position: relative; }
 .cat-bar { position: absolute !important; inset: 0 auto 0 0; background: var(--accent-soft); border-radius: 8px; }
 .cat-sum strong { font-variant-numeric: tabular-nums; font-weight: 600; }
-.cat-select { background: transparent; border: 0; color: var(--text-2); font-size: 13px; padding: 0; cursor: pointer; }
+
+.pill-add { border-style: dashed !important; }
