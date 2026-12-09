@@ -95,12 +95,33 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 
 /* Agenda: mês + dia escolhido (embaixo no celular, ao lado no tablet) */
 .agenda { display: grid; gap: 20px; }
-@media (min-width: 768px) { .agenda { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
-.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
-.month .wd { font-size: 12px; color: var(--text-2); padding: 4px 0; }
-.month button { min-height: 48px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; display: grid; place-items: center; gap: 2px; padding: 4px 0; }
-.month button.out { color: #6b6e7d; }
-.month button.today { border-color: var(--accent); }
+@media (min-width: 768px) { .agenda { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
+
+/* Cabeçalho do mês: nome grande numa linha só, navegação embaixo */
+.cal-head { display: grid; gap: 10px; margin-bottom: 14px; }
+.cal-title { display: flex; align-items: baseline; gap: 10px; }
+.cal-title h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; text-transform: capitalize; line-height: 1.1; }
+.cal-title span { font-size: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cal-nav { display: flex; gap: 6px; }
+.cal-nav .btn { min-width: 44px; padding: 0 12px; }
+
+/* Grade: dias "em pé", número no alto, marcas embaixo (celular) ou títulos (tablet/computador) */
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.month .wd { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); padding: 0 6px 4px; }
+.month button { min-height: 68px; border-radius: 10px; border: 1px solid transparent; background: #161a1d; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px; text-align: left; min-width: 0; }
+.month button:hover { border-color: var(--border); }
+.month .num { font-size: 14px; font-variant-numeric: tabular-nums; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; margin: -2px 0 0 -2px; }
+.month button.out { background: transparent; color: #5d666b; }
+.month button.today .num { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.month .marks { margin-top: auto; }
+.month .chips { display: none; }
+@media (min-width: 768px) {
+  .month button { min-height: 96px; }
+  .month .marks { display: none; }
+  .month .chips { display: grid; gap: 2px; width: 100%; }
+  .chip { --c: var(--accent); font-size: 11px; line-height: 1.35; padding: 1px 5px; border-radius: 4px; border-left: 2px solid var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip.more { border: 0; background: none; color: var(--text-2); padding-left: 2px; }
+}
 /* Feriado: dia pintado em argila, como nos calendários de papel; ponto facultativo só com contorno tracejado */
 .month button.holiday { --h: #e0a387; color: var(--h); font-weight: 700; background: color-mix(in srgb, var(--h) 16%, transparent); }
 .month button.holiday.optional { background: transparent; border: 1px dashed color-mix(in srgb, var(--h) 70%, transparent); font-weight: 600; }
@@ -111,7 +132,7 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .lg-holiday { width: 12px; height: 12px; border-radius: 4px; background: color-mix(in srgb, #e0a387 30%, transparent); }
 .lg-optional { width: 12px; height: 12px; border-radius: 4px; border: 1px dashed #e0a387; }
 .holiday-chip { margin-left: auto; text-transform: none; letter-spacing: 0; color: #e0a387; background: color-mix(in srgb, #e0a387 14%, transparent); border-radius: 99px; padding: 1px 9px; font-size: 12px; }
-.month button[aria-pressed="true"][type] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.month button[aria-pressed="true"][type] { background: var(--accent-soft); border-color: var(--accent); }
 .marks { display: flex; gap: 3px; height: 8px; }
 .mark-event { width: 7px; height: 7px; background: var(--event-text); }
 .mark-money { width: 7px; height: 7px; background: var(--tag-text); transform: rotate(45deg); }

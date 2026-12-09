@@ -11,6 +11,11 @@ import { holidayOn } from '@/lib/holidays';
 import { deleteEvent, loadAgendaData, saveEvent, saveRoutineException } from '@/lib/db';
 import type { AgendaData, AgendaItem, EventItem } from '@/lib/types';
 
+// Cor da faixa de cada tipo nos títulos do mês (tablet/computador).
+const CHIP: Record<AgendaItem['kind'], string> = {
+  holiday: '#e0a387', event: 'var(--accent)', routine: '#b7a8e0', task: '#a4adb3', bill: '#d9bc72', subscription: '#d9bc72',
+};
+
 type Filter = 'tudo' | 'escola' | 'rotinas' | 'aniversarios' | 'dinheiro';
 
 // Recorta os dados conforme o filtro antes de montar mês e dia.
@@ -91,10 +96,15 @@ function Agenda() {
 
       <div className="agenda" style={{ marginTop: 16 }}>
         <div className="card">
-          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-            <button type="button" className="btn" aria-label="Mês anterior" onClick={() => shift(-1)}>‹</button>
-            <strong style={{ textTransform: 'capitalize' }}>{monthName(month.m)} {month.y}</strong>
-            <button type="button" className="btn" aria-label="Próximo mês" onClick={() => shift(1)}>›</button>
+          <div className="cal-head">
+            <div className="cal-title" aria-live="polite"><h2>{monthName(month.m)}</h2><span>{month.y}</span></div>
+            <div className="cal-nav">
+              <button type="button" className="btn" aria-label="Mês anterior" onClick={() => shift(-1)}>‹</button>
+              <button type="button" className="btn" onClick={() => {
+                setMonth({ y: fromISO(today).getFullYear(), m: fromISO(today).getMonth() + 1 }); setSelected(today);
+              }}>Hoje</button>
+              <button type="button" className="btn" aria-label="Próximo mês" onClick={() => shift(1)}>›</button>
+            </div>
           </div>
           <div className="month">
             {WEEKDAYS_SHORT.map((w) => <div key={w} className="wd">{w}</div>)}
@@ -111,7 +121,13 @@ function Agenda() {
                   title={holiday?.name}
                   className={[c.inMonth ? '' : 'out', c.date === today ? 'today' : '', holiday ? (holiday.optional ? 'holiday optional' : 'holiday') : ''].join(' ')}
                   onClick={() => setSelected(c.date)}>
-                  <span>{fromISO(c.date).getDate()}</span>
+                  <span className="num">{fromISO(c.date).getDate()}</span>
+                  <span className="chips" aria-hidden="true">
+                    {items.slice(0, 3).map((i) => (
+                      <span key={`${i.kind}:${i.id}`} className="chip" style={{ '--c': CHIP[i.kind] } as React.CSSProperties}>{i.title}</span>
+                    ))}
+                    {items.length > 3 && <span className="chip more">+{items.length - 3}</span>}
+                  </span>
                   <span className="marks" aria-hidden="true">
                     {hasEvent && <span className="mark-event" />}
                     {hasRoutine && <span className="mark-routine" />}
