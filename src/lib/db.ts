@@ -3,7 +3,7 @@ import { type Column, movePatch } from './board';
 import { hhmm } from './dates';
 import { monthKey } from './money';
 import { computeReminders } from './reminders';
-import type { Account, AgendaData, Bill, Certificate, EventItem, Income, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
+import type { Account, AgendaData, Bill, Certificate, EventItem, Income, IncomeReceipt, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -172,14 +172,44 @@ export async function listIncomes(): Promise<Income[]> {
 export const saveIncome = (i: Partial<Income>) => save<Income>('incomes', i);
 export const deleteIncome = (id: string) => remove('incomes', id);
 
-// "Paguei" vale para o mês da data; pagar de novo o mesmo mês só troca o valor.
+// "Hoje tenho": saldo atual. Paguei e Recebi mexem nele sozinhos; o ✎ corrige.
+export async function getBalance(): Promise<{ amount: number; updated_at: string } | null> {
+  const row = check(await supabase.from('money_balance').select('amount, updated_at').maybeSingle());
+  return row ? { amount: Number(row.amount), updated_at: row.updated_at } : null;
+}
+export async function setBalance(amount: number): Promise<void> {
+  check(await supabase.from('money_balance').upsert({ amount, updated_at: new Date().toISOString() }));
+}
+async function adjustBalance(delta: number): Promise<void> {
+  if (delta) check(await supabase.rpc('adjust_balance', { delta: Math.round(delta * 100) / 100 }));
+}
+
+// "Paguei" vale para o mês da data; pagar de novo o mesmo mês só troca o valor (e o saldo muda só a diferença).
 export async function payBill(billId: string, date: string, amount: number | null): Promise<void> {
+  const prev = check(await supabase.from('bill_payments').select('amount').eq('bill_id', billId).eq('month', monthKey(date)).maybeSingle());
   check(await supabase.from('bill_payments').upsert({ bill_id: billId, month: monthKey(date), amount }, { onConflict: 'bill_id,month' }));
+  await adjustBalance(Number(prev?.amount ?? 0) - (amount ?? 0));
   syncSoon();
 }
 export async function unpayBill(billId: string, date: string): Promise<void> {
-  check(await supabase.from('bill_payments').delete().eq('bill_id', billId).eq('month', monthKey(date)));
+  const prev = check(await supabase.from('bill_payments').delete().eq('bill_id', billId).eq('month', monthKey(date)).select('amount').maybeSingle());
+  await adjustBalance(Number(prev?.amount ?? 0));
   syncSoon();
+}
+
+// "Recebi": marca a entrada no mês e soma no saldo; desfazer tira.
+export async function listReceipts(): Promise<IncomeReceipt[]> {
+  const rows = check(await supabase.from('income_receipts').select('income_id, month, amount')) ?? [];
+  return rows.map((r) => ({ ...r, amount: r.amount === null ? null : Number(r.amount) }));
+}
+export async function receiveIncome(incomeId: string, date: string, amount: number): Promise<void> {
+  const prev = check(await supabase.from('income_receipts').select('amount').eq('income_id', incomeId).eq('month', monthKey(date)).maybeSingle());
+  check(await supabase.from('income_receipts').upsert({ income_id: incomeId, month: monthKey(date), amount }, { onConflict: 'income_id,month' }));
+  await adjustBalance(amount - Number(prev?.amount ?? 0));
+}
+export async function unreceiveIncome(incomeId: string, date: string): Promise<void> {
+  const prev = check(await supabase.from('income_receipts').delete().eq('income_id', incomeId).eq('month', monthKey(date)).select('amount').maybeSingle());
+  await adjustBalance(-Number(prev?.amount ?? 0));
 }
 
 // Certificados: o arquivo vai para o bucket privado "certificados", na pasta da usuária.

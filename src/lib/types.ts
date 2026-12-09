@@ -63,6 +63,7 @@ export type Account = { id: string; service: string; url: string | null; login: 
 export type Bill = { id: string; name: string; due_day: number; amount: number | null; remind_days: number | null; active: boolean; created_at?: string };
 // Entrada de dinheiro: bolsa, salário (mensal, com fim opcional) ou um valor avulso no mês da data.
 export type Income = { id: string; name: string; amount: number; monthly: boolean; date: string; end_date: string | null };
+export type IncomeReceipt = { income_id: string; month: string; amount: number | null }; // month = 'YYYY-MM-01'
 export type BillPayment = { bill_id: string; month: string; amount: number | null }; // month = 'YYYY-MM-01'
 // start_date ancora o dia (e, se anual, o mês) da cobrança.
 export type Subscription = { id: string; name: string; amount: number; yearly: boolean; start_date: string; active: boolean; remind_days: number | null };
