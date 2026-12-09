@@ -3,7 +3,7 @@ import { type Column, movePatch } from './board';
 import { hhmm } from './dates';
 import { monthKey } from './money';
 import { computeReminders } from './reminders';
-import type { Account, AgendaData, Bill, Certificate, EventItem, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
+import type { Account, AgendaData, Bill, Certificate, EventItem, Income, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -60,7 +60,7 @@ const SUB = 'id, name, amount, yearly, start_date, active, remind_days';
 export async function loadAgendaData(): Promise<AgendaData> {
   try {
     const [tasks, events, routines, exceptions, bills, subscriptions, payments] = await Promise.all([
-      supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status').is('done_at', null),
+      supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status, checklist').is('done_at', null),
       supabase.from('events').select('id, list_id, title, date, end_date, time, yearly, category, subject, remind_minutes, deadline'),
       supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes'),
       supabase.from('routine_exceptions').select('routine_id, original_date, new_date'),
@@ -96,7 +96,7 @@ export async function setListColor(id: string, color: string | null): Promise<vo
 }
 
 export async function listTasksByList(listId: string): Promise<Task[]> {
-  const rows = check(await supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status')
+  const rows = check(await supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status, checklist')
     .eq('list_id', listId).order('due_date', { nullsFirst: false }).order('created_at')) as Task[] | null;
   return (rows ?? []).map((t) => ({ ...t, due_time: hhmm(t.due_time) }));
 }
@@ -163,6 +163,14 @@ export const saveBill = (b: Partial<Bill>) => changed(save<Bill>('bills', b));
 export const deleteBill = (id: string) => changed(remove('bills', id));
 export const saveSubscription = (s: Partial<Subscription>) => changed(save<Subscription>('subscriptions', s));
 export const deleteSubscription = (id: string) => changed(remove('subscriptions', id));
+
+// Entradas: não geram avisos, então não precisam do changed().
+export async function listIncomes(): Promise<Income[]> {
+  const rows = check(await supabase.from('incomes').select('id, name, amount, monthly, date, end_date').order('date', { ascending: false })) ?? [];
+  return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+}
+export const saveIncome = (i: Partial<Income>) => save<Income>('incomes', i);
+export const deleteIncome = (id: string) => remove('incomes', id);
 
 // "Paguei" vale para o mês da data; pagar de novo o mesmo mês só troca o valor.
 export async function payBill(billId: string, date: string, amount: number | null): Promise<void> {

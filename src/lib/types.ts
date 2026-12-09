@@ -6,7 +6,9 @@ export type Repeat =
 
 export type List = { id: string; name: string; color?: string | null; cover_path?: string | null }; // color: nome da paleta em board.ts; cover_path: foto no bucket anexos
 
+export type ChecklistItem = { text: string; done: boolean };
 export type Task = {
+  checklist?: ChecklistItem[] | null; // subitens da tarefa
   id: string;
   list_id: string | null;
   title: string;
@@ -53,12 +55,14 @@ export type RoutineException = { routine_id: string; original_date: string; new_
 export type InboxItem = { id: string; client_id: string; text: string; url: string | null; created_at: string };
 export type LinkItem = { id: string; list_id: string; title: string; url: string };
 // Fichamento de leitura: dados da referência guardados junto da anotação.
-export type Ref = { authors?: string; year?: string; doi?: string; url?: string; use?: string };
+export type Ref = { authors?: string; year?: string; source?: string; doi?: string; url?: string; use?: string }; // source: revista, editora ou evento
 export type Note = { id: string; list_id: string | null; title: string; body: string; created_at?: string; ref?: Ref | null };
 export type Account = { id: string; service: string; url: string | null; login: string | null; note: string | null };
 
 // Fase 2: dinheiro e certificados. amount null = valor varia (perguntado ao pagar).
 export type Bill = { id: string; name: string; due_day: number; amount: number | null; remind_days: number | null; active: boolean; created_at?: string };
+// Entrada de dinheiro: bolsa, salário (mensal, com fim opcional) ou um valor avulso no mês da data.
+export type Income = { id: string; name: string; amount: number; monthly: boolean; date: string; end_date: string | null };
 export type BillPayment = { bill_id: string; month: string; amount: number | null }; // month = 'YYYY-MM-01'
 // start_date ancora o dia (e, se anual, o mês) da cobrança.
 export type Subscription = { id: string; name: string; amount: number; yearly: boolean; start_date: string; active: boolean; remind_days: number | null };

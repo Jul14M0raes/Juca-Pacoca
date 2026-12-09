@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { todayISO, weekdayOf, WEEKDAYS_SHORT, fromISO } from '@/lib/dates';
-import type { Repeat, Task } from '@/lib/types';
+import type { ChecklistItem, Repeat, Task } from '@/lib/types';
 import { ListPicker } from './ListPicker';
 import { Pills } from './Pills';
 
@@ -16,7 +16,16 @@ export function TaskForm({ initial, onSave }: { initial: Partial<Task>; onSave: 
   const [weekdays, setWeekdays] = useState<number[]>(initial.repeat?.kind === 'weekly' ? initial.repeat.days : []);
   const [everyN, setEveryN] = useState(initial.repeat?.kind === 'every' ? initial.repeat.days : 2);
   const [remind, setRemind] = useState<number | null>(initial.remind_minutes ?? null);
+  const [items, setItems] = useState<ChecklistItem[]>(initial.checklist ?? []);
+  const [newItem, setNewItem] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const addItem = () => {
+    if (!newItem.trim()) return;
+    setItems((xs) => [...xs, { text: newItem.trim(), done: false }]);
+    setNewItem('');
+  };
+  const patchItem = (i: number, patch: Partial<ChecklistItem>) => setItems((xs) => xs.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,9 +38,11 @@ export function TaskForm({ initial, onSave }: { initial: Partial<Task>; onSave: 
       : kind === 'weekly' ? { kind, days: weekdays.length ? weekdays : [weekdayOf(due!)] }
       : kind === 'monthly' ? { kind, day: fromISO(due!).getDate() }
       : { kind, days: Math.max(1, everyN) };
+    // Item digitado e não adicionado também entra.
+    const checklist = [...items, ...(newItem.trim() ? [{ text: newItem.trim(), done: false }] : [])].filter((x) => x.text.trim());
     setBusy(true);
     try {
-      await onSave({ ...initial, title: title.trim(), list_id: listId, due_date: due, due_time: time || null, repeat, remind_minutes: remind });
+      await onSave({ ...initial, title: title.trim(), list_id: listId, due_date: due, due_time: time || null, repeat, remind_minutes: remind, checklist: checklist.length ? checklist : null });
     } finally {
       setBusy(false);
     }
@@ -41,6 +52,21 @@ export function TaskForm({ initial, onSave }: { initial: Partial<Task>; onSave: 
     <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
       <label className="field"><span>Título</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
       <ListPicker value={listId} onChange={setListId} />
+      <fieldset className="checklist">
+        <legend>Checklist{items.length > 0 && ` · ${items.filter((x) => x.done).length} de ${items.length}`}</legend>
+        {items.map((it, i) => (
+          <div key={i} className="row check-item">
+            <input type="checkbox" checked={it.done} aria-label={`Feito: ${it.text}`} onChange={(e) => patchItem(i, { done: e.target.checked })} />
+            <input className="input" value={it.text} aria-label={`Item ${i + 1}`} onChange={(e) => patchItem(i, { text: e.target.value })} style={it.done ? { textDecoration: 'line-through', color: 'var(--text-2)' } : undefined} />
+            <button type="button" className="btn" aria-label={`Tirar ${it.text}`} onClick={() => setItems((xs) => xs.filter((_, k) => k !== i))}>×</button>
+          </div>
+        ))}
+        <div className="row">
+          <input className="input" placeholder="Adicionar item…" aria-label="Novo item do checklist" value={newItem}
+            onChange={(e) => setNewItem(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }} />
+          <button type="button" className="btn" onClick={addItem}>+</button>
+        </div>
+      </fieldset>
       <div className="row" style={{ alignItems: 'end' }}>
         <label className="field" style={{ flex: 1 }}><span>Data</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="field" style={{ flex: 1 }}><span>Hora</span><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>

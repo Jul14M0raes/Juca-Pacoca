@@ -21,8 +21,17 @@ export function boardColumns(tasks: Task[]): Record<Column, Task[]> {
 export function movePatch(t: Task, to: Column, today: string): Partial<Task> {
   if (to !== 'done') return { status: to, done_at: null };
   // Repetida não termina: pula para a próxima data e recomeça em A fazer.
-  if (t.repeat && t.due_date) return { status: 'todo', due_date: nextDueDate(t.repeat, t.due_date, today) };
+  if (t.repeat && t.due_date) {
+    const checklist = t.checklist?.length ? t.checklist.map((i) => ({ ...i, done: false })) : undefined;
+    return { status: 'todo', due_date: nextDueDate(t.repeat, t.due_date, today), ...(checklist && { checklist }) };
+  }
   return { status: 'todo', done_at: new Date().toISOString() };
+}
+
+// "2/5" para o cartão; null sem checklist.
+export function checklistProgress(t: Task): string | null {
+  const c = t.checklist ?? [];
+  return c.length ? `${c.filter((i) => i.done).length}/${c.length}` : null;
 }
 
 // Paleta das listas: tons terrosos e dessaturados, legíveis no fundo escuro. O aqua fica só para o destaque.

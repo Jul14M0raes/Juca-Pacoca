@@ -10,12 +10,19 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#111416',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f3f4f1' },
+    { media: '(prefers-color-scheme: dark)', color: '#111416' },
+  ],
 };
+
+// Aplica o tema guardado antes da primeira pintura (sem piscar o tema errado).
+const THEME_SCRIPT = `try{var t=localStorage.getItem('juca-tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>
         <AppShell>{children}</AppShell>
       </body>

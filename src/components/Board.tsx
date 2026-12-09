@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { boardColumns, type Column, COLUMNS } from '@/lib/board';
+import { boardColumns, checklistProgress, type Column, COLUMNS } from '@/lib/board';
 import { shortDate } from '@/lib/dates';
 import type { Task } from '@/lib/types';
 
@@ -48,6 +48,7 @@ export function Board({ tasks, today, onMove, onOpen, editingId, renderEditor, f
               <div className="meta">
                 {t.due_date && <span className={col.id !== 'done' && t.due_date < today ? 'late' : undefined}>{shortDate(t.due_date)}{t.due_time && ` · ${t.due_time}`}</span>}
                 {t.repeat && <span title="Repete">↻</span>}
+                {checklistProgress(t) && <span className={t.checklist!.every((i) => i.done) ? 'cl-done' : undefined} title="Checklist">☑ {checklistProgress(t)}</span>}
                 <span className="moves">
                   {ci > 0 && <button type="button" aria-label={`Mover ${t.title} para ${COLUMNS[ci - 1].label}`} onClick={() => onMove(t, COLUMNS[ci - 1].id)}>‹</button>}
                   {ci < COLUMNS.length - 1 && <button type="button" aria-label={`Mover ${t.title} para ${COLUMNS[ci + 1].label}`} onClick={() => onMove(t, COLUMNS[ci + 1].id)}>›</button>}

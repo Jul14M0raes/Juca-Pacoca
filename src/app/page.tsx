@@ -11,6 +11,7 @@ import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, payBil
 import { askAmount, isPaid } from '@/lib/money';
 import { enablePush, pushSupported } from '@/lib/push';
 import type { AgendaData, AgendaItem, List, Task } from '@/lib/types';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function Home() {
   const [today, setToday] = useState<string | null>(null);
@@ -131,7 +132,10 @@ export default function Home() {
 
   return (
     <>
-      <p className="muted">{today ? longDate(today) : ' '}</p>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <p className="muted" style={{ margin: 0 }}>{today ? longDate(today) : ' '}</p>
+        <ThemeToggle className="only-sm" />
+      </div>
       <form className="row" onSubmit={add} style={{ gap: 8, margin: '12px 0' }}>
         <label htmlFor="anotar" className="sr-only">Anotar</label>
         <input id="anotar" className="input" placeholder="Anotar…" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />

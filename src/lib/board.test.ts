@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardColumns, listColor, movePatch, PALETTE } from './board';
+import { boardColumns, checklistProgress, listColor, movePatch, PALETTE } from './board';
 import type { Task } from './types';
 
 const task = (o: Partial<Task>): Task => ({ id: 't', list_id: 'l', title: 'x', due_date: null, due_time: null, done_at: null, repeat: null, remind_minutes: null, ...o });
@@ -22,6 +22,13 @@ describe('board', () => {
     expect(movePatch(task({ repeat: { kind: 'daily' }, due_date: '2026-12-08' }), 'done', '2026-12-08'))
       .toEqual({ status: 'todo', due_date: '2026-12-09' });
     expect(movePatch(task({ done_at: '2026-12-01T10:00:00Z' }), 'todo', '2026-12-08')).toEqual({ status: 'todo', done_at: null });
+  });
+
+  it('repetida com checklist recomeça com os itens desmarcados; o progresso conta os feitos', () => {
+    const t = task({ repeat: { kind: 'daily' }, due_date: '2026-12-08', checklist: [{ text: 'a', done: true }, { text: 'b', done: false }] });
+    expect(movePatch(t, 'done', '2026-12-08').checklist).toEqual([{ text: 'a', done: false }, { text: 'b', done: false }]);
+    expect(checklistProgress(t)).toBe('1/2');
+    expect(checklistProgress(task({}))).toBeNull();
   });
 
   it('cor da lista: a escolhida, ou uma fixa pelo id', () => {

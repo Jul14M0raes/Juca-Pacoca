@@ -13,7 +13,7 @@ import type { AgendaData, AgendaItem, EventItem } from '@/lib/types';
 
 // Cor da faixa de cada tipo nos títulos do mês (tablet/computador).
 const CHIP: Record<AgendaItem['kind'], string> = {
-  holiday: '#e0a387', event: 'var(--accent)', routine: '#b7a8e0', task: '#a4adb3', bill: '#d9bc72', subscription: '#d9bc72',
+  holiday: 'var(--holiday)', event: 'var(--accent)', routine: '#b7a8e0', task: '#a4adb3', bill: '#d9bc72', subscription: '#d9bc72',
 };
 
 type Filter = 'tudo' | 'escola' | 'rotinas' | 'aniversarios' | 'dinheiro';
