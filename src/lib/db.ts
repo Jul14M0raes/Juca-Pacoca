@@ -61,7 +61,7 @@ export async function loadAgendaData(): Promise<AgendaData> {
   try {
     const [tasks, events, routines, exceptions, bills, subscriptions, payments] = await Promise.all([
       supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status').is('done_at', null),
-      supabase.from('events').select('id, list_id, title, date, time, yearly, category, subject, remind_minutes'),
+      supabase.from('events').select('id, list_id, title, date, end_date, time, yearly, category, subject, remind_minutes'),
       supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes'),
       supabase.from('routine_exceptions').select('routine_id, original_date, new_date'),
       supabase.from('bills').select(BILL).order('due_day'),

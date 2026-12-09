@@ -1,10 +1,21 @@
-import { addDaysISO, dayLabel, daysInMonth, toISO, weekdayOf } from './dates';
+import { addDaysISO, dayLabel, daysInMonth, fromISO, toISO, weekdayOf } from './dates';
 import { holidayOn } from './holidays';
 import { billDueDate, brl, paymentOf, subscriptionOccursOn } from './money';
 import { routineSessions } from './routine';
 import type { AgendaData, AgendaItem, Bill, Day, EventItem, Task } from './types';
 
-export function eventOccursOn(e: EventItem, date: string): boolean {
+// Em que dia do evento cai a data (0 = primeiro dia) e quantos dias ele tem; null = não cai.
+export function eventDay(e: EventItem, date: string): { index: number; length: number } | null {
+  const length = e.end_date && e.end_date > e.date ? Math.round((fromISO(e.end_date).getTime() - fromISO(e.date).getTime()) / 86_400_000) + 1 : 1;
+  for (let k = 0; k < Math.min(length, 366); k++) {
+    if (startsOn(e, addDaysISO(date, -k))) return { index: k, length };
+  }
+  return null;
+}
+export const eventOccursOn = (e: EventItem, date: string) => eventDay(e, date) !== null;
+
+// O evento começa nesta data (anual: todo ano no mesmo dia e mês).
+export function startsOn(e: EventItem, date: string): boolean {
   if (e.date === date) return true;
   if (!e.yearly || date < e.date) return false;
   const [y, m, d] = date.split('-').map(Number);
@@ -22,9 +33,11 @@ export function itemsOn(date: string, data: AgendaData): AgendaItem[] {
     }
   }
   for (const e of data.events) {
-    if (eventOccursOn(e, date)) {
-      items.push({ kind: 'event', id: e.id, title: e.title, time: e.time, list_id: e.list_id, subtitle: e.subject, date });
-    }
+    const d = eventDay(e, date);
+    if (!d) continue;
+    const span = d.length > 1 ? `dia ${d.index + 1} de ${d.length}` : null;
+    items.push({ kind: 'event', id: e.id, title: e.title, time: d.index === 0 ? e.time : null, list_id: e.list_id,
+      subtitle: [e.subject, span].filter(Boolean).join(' · ') || null, date });
   }
   for (const r of data.routines) {
     for (const s of routineSessions(r, data.exceptions, date, date)) {

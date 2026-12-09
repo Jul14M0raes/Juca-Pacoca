@@ -27,6 +27,7 @@ export type EventItem = {
   date: string;
   time: string | null;
   yearly: boolean;
+  end_date?: string | null; // último dia de um evento de vários dias; null = um dia só
   category: EventCategory;
   subject: string | null;
   remind_minutes: number | null;

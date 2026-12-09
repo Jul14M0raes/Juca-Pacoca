@@ -1,4 +1,4 @@
-import { eventOccursOn } from './agenda';
+import { startsOn } from './agenda';
 import { addDaysISO, fromISO, shortDate, toISO, todayISO, weekdayOf } from './dates';
 import { billDueDate, isPaid, subscriptionOccursOn } from './money';
 import { routineSessions } from './routine';
@@ -42,7 +42,7 @@ export function computeReminders(now: Date, horizonDays: number, data: AgendaDat
   }
   for (let d = today; d <= last; d = addDaysISO(d, 1)) {
     for (const e of data.events) {
-      if (eventOccursOn(e, d)) add(e.title, d, e.time, e.remind_minutes, `/agenda?date=${d}`);
+      if (startsOn(e, d)) add(e.title, d, e.time, e.remind_minutes, `/agenda?date=${d}`);
     }
   }
   for (const r of data.routines) {

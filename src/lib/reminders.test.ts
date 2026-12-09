@@ -45,4 +45,11 @@ describe('computeReminders', () => {
     ].sort((a, b) => a[1].localeCompare(b[1])));
     expect(r.find((x) => x.title === 'Luz')!.body).toBe('vence sáb 12');
   });
+
+  it('evento de vários dias avisa só antes do primeiro dia', () => {
+    const r = computeReminders(now, 10, { tasks: [], routines: [], exceptions: [], events: [
+      { id: 'c', list_id: null, title: 'Congresso', date: '2026-12-10', end_date: '2026-12-12', time: null, yearly: false, category: 'geral', subject: null, remind_minutes: 1440 },
+    ] });
+    expect(r.filter((x) => x.title === 'Congresso').map((x) => x.fire_at)).toEqual([new Date(2026, 11, 9, 9, 0).toISOString()]);
+  });
 });

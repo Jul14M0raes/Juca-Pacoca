@@ -67,4 +67,17 @@ describe('agenda', () => {
     expect(itemsOn('2027-02-09', empty)[0].subtitle).toBe('ponto facultativo');
     expect(buildDays('2027-04-21', 1, empty)[0].items[0].kind).toBe('holiday');
   });
+
+  it('evento de vários dias: aparece em todos, com "dia X de N" e hora só no primeiro', () => {
+    const cong = { ...niver, id: 'c', title: 'Congresso', date: '2026-12-10', end_date: '2026-12-12', yearly: false, time: '08:00', category: 'geral' } as EventItem;
+    const data = { tasks: [], events: [cong], routines: [], exceptions: [] };
+    expect(eventOccursOn(cong, '2026-12-11')).toBe(true);
+    expect(eventOccursOn(cong, '2026-12-13')).toBe(false);
+    expect(itemsOn('2026-12-10', data)[0]).toMatchObject({ time: '08:00', subtitle: 'dia 1 de 3' });
+    expect(itemsOn('2026-12-12', data)[0]).toMatchObject({ time: null, subtitle: 'dia 3 de 3' });
+    // Anual que atravessa o ano novo.
+    const ferias = { ...cong, date: '2026-12-30', end_date: '2027-01-02', yearly: true, time: null };
+    expect(eventOccursOn(ferias, '2028-01-01')).toBe(true);
+    expect(eventOccursOn(ferias, '2028-01-03')).toBe(false);
+  });
 });

@@ -9,6 +9,7 @@ export function EventForm({ initial, onSave }: { initial: Partial<EventItem>; on
   const [title, setTitle] = useState(initial.title ?? '');
   const [listId, setListId] = useState(initial.list_id ?? null);
   const [date, setDate] = useState(initial.date ?? todayISO());
+  const [endDate, setEndDate] = useState(initial.end_date ?? '');
   const [time, setTime] = useState(initial.time ?? '');
   const [category, setCategory] = useState<EventCategory>(initial.category ?? 'geral');
   const [subject, setSubject] = useState(initial.subject ?? '');
@@ -18,11 +19,11 @@ export function EventForm({ initial, onSave }: { initial: Partial<EventItem>; on
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !date) return;
+    if (!title.trim() || !date || (endDate && endDate < date)) return;
     setBusy(true);
     try {
       await onSave({
-        ...initial, title: title.trim(), list_id: listId, date, time: time || null, category,
+        ...initial, title: title.trim(), list_id: listId, date, end_date: endDate && endDate > date ? endDate : null, time: time || null, category,
         subject: category === 'escola' ? subject.trim() || null : null, yearly, remind_minutes: remind,
       });
     } finally {
@@ -35,9 +36,14 @@ export function EventForm({ initial, onSave }: { initial: Partial<EventItem>; on
       <label className="field"><span>Título</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
       <ListPicker value={listId} onChange={setListId} />
       <div className="row" style={{ alignItems: 'end' }}>
-        <label className="field" style={{ flex: 1 }}><span>Data</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
+        <label className="field" style={{ flex: 1 }}><span>Começa</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
         <label className="field" style={{ flex: 1 }}><span>Hora</span><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
       </div>
+      <label className="field">
+        <span>Termina (deixe vazio se for um dia só)</span>
+        <input className="input" type="date" min={date} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+      </label>
+      {endDate && endDate < date && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>O fim precisa ser no mesmo dia ou depois do começo.</p>}
       <Pills<EventCategory> label="Categoria" value={category} onChange={(c) => { setCategory(c); if (c === 'aniversario') setYearly(true); }} options={[
         { value: 'geral', label: 'Geral' }, { value: 'escola', label: 'Escola' }, { value: 'aniversario', label: 'Aniversário' },
       ]} />
