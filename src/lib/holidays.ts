@@ -1,13 +1,19 @@
 import { addDaysISO } from './dates';
 
-// Feriados nacionais do Brasil, calculados para qualquer ano (nada para cadastrar).
-// optional = ponto facultativo. Feriados estaduais e municipais não entram.
-export type Holiday = { date: string; name: string; optional?: boolean };
+// Feriados do Brasil, de Rondônia e de Porto Velho, calculados para qualquer ano (nada para cadastrar).
+// optional = ponto facultativo; scope ausente = nacional.
+export type Holiday = { date: string; name: string; optional?: boolean; scope?: 'estadual' | 'municipal' };
 
-const FIXED: [string, string][] = [
+const FIXED: [string, string, Holiday['scope']?][] = [
   ['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'],
   ['09-07', 'Independência'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'],
   ['11-15', 'Proclamação da República'], ['11-20', 'Consciência Negra'], ['12-25', 'Natal'],
+  // Rondônia (Lei estadual 2.291/2010). O Dia do Evangélico (18/06) não é mais estadual: os decretos recentes o listam só para alguns municípios.
+  ['01-04', 'Criação do Estado de Rondônia', 'estadual'],
+  // Porto Velho (Lei municipal 190/1980).
+  ['01-24', 'Instalação de Porto Velho', 'municipal'],
+  ['05-24', 'Nossa Senhora Auxiliadora', 'municipal'],
+  ['10-02', 'Aniversário de Porto Velho', 'municipal'],
 ];
 
 // Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano).
@@ -26,7 +32,7 @@ export function holidaysOf(y: number): Holiday[] {
   if (!list) {
     const p = easter(y);
     list = [
-      ...FIXED.map(([md, name]) => ({ date: `${y}-${md}`, name })),
+      ...FIXED.map(([md, name, scope]) => ({ date: `${y}-${md}`, name, ...(scope && { scope }) })),
       { date: addDaysISO(p, -48), name: 'Carnaval', optional: true },
       { date: addDaysISO(p, -47), name: 'Carnaval', optional: true },
       { date: addDaysISO(p, -2), name: 'Sexta-feira Santa' },

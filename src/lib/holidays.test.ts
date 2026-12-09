@@ -16,8 +16,14 @@ describe('feriados nacionais', () => {
 
   it('feriados fixos, incluindo a Consciência Negra', () => {
     const names = holidaysOf(2027).filter((h) => !h.optional).map((h) => h.date.slice(5));
-    expect(names).toEqual(['01-01', '03-26', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
+    expect(names).toEqual(['01-01', '01-04', '01-24', '03-26', '04-21', '05-01', '05-24', '09-07', '10-02', '10-12', '11-02', '11-15', '11-20', '12-25']);
     expect(holidayOn('2027-11-20')?.name).toBe('Consciência Negra');
     expect(holidayOn('2027-11-21')).toBeUndefined();
+  });
+
+  it('Rondônia e Porto Velho', () => {
+    expect(holidayOn('2027-01-04')).toEqual({ date: '2027-01-04', name: 'Criação do Estado de Rondônia', scope: 'estadual' });
+    expect(holidayOn('2027-05-24')?.scope).toBe('municipal');
+    expect(holidayOn('2027-10-02')?.name).toBe('Aniversário de Porto Velho');
   });
 });

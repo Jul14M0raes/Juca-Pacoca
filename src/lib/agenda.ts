@@ -44,7 +44,7 @@ export function itemsOn(date: string, data: AgendaData): AgendaItem[] {
   // Com hora primeiro, em ordem de hora; sem hora no fim (sort é estável). Feriado abre o dia.
   items.sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
   const h = holidayOn(date);
-  if (h) items.unshift({ kind: 'holiday', id: `feriado-${date}`, title: h.name, time: null, list_id: null, subtitle: h.optional ? 'ponto facultativo' : 'feriado nacional', date });
+  if (h) items.unshift({ kind: 'holiday', id: `feriado-${date}`, title: h.name, time: null, list_id: null, subtitle: h.optional ? 'ponto facultativo' : `feriado ${h.scope ?? 'nacional'}`, date });
   return items;
 }
 
