@@ -95,7 +95,7 @@ function Agenda() {
       ]} />
 
       <div className="agenda" style={{ marginTop: 16 }}>
-        <div className="card">
+        <div className="card" style={{ display: 'block' }}>
           <div className="cal-head">
             <div className="cal-title" aria-live="polite"><h2>{monthName(month.m)}</h2><span>{month.y}</span></div>
             <div className="cal-nav">
