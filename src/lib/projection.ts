@@ -5,7 +5,11 @@ import { addDaysISO, daysInMonth } from './dates';
 import { billDueDate, paymentOf, subscriptionOccursOn } from './money';
 import type { Bill, BillPayment, Income, IncomeReceipt, Subscription } from './types';
 
-export type MoneyData = { bills: Bill[]; payments: BillPayment[]; subscriptions: Subscription[]; incomes: Income[]; receipts: IncomeReceipt[] };
+// expenses: só os gastos ligados a uma assinatura importam aqui (marcam a cobrança do mês como paga).
+export type MoneyData = {
+  bills: Bill[]; payments: BillPayment[]; subscriptions: Subscription[]; incomes: Income[]; receipts: IncomeReceipt[];
+  expenses?: { subscription_id?: string | null; date: string }[];
+};
 export type Flow = { kind: 'income' | 'bill' | 'subscription'; id: string; name: string; date: string; amount: number | null; sign: 1 | -1; late?: boolean };
 export type MonthProjection = { y: number; m: number; items: Flow[]; start: number; end: number; unknown: number };
 export type Simulation = { off: string[]; monthly: number; once: number };
@@ -47,8 +51,10 @@ function monthFlows(y: number, m: number, d: MoneyData, today: string | null): F
     for (const b of d.bills) if (b.active) out.push({ kind: 'bill', id: b.id, name: b.name, date: billDueDate(b, y, m), amount: b.amount, sign: -1 });
   }
   // Assinatura cobrada até hoje já saiu da conta; conta só as que ainda vêm.
+  // Paga neste mês (gasto ligado a ela): também já saiu.
+  const paidSubs = new Set((d.expenses ?? []).filter((e) => e.subscription_id && e.date.slice(0, 7) === first.slice(0, 7)).map((e) => e.subscription_id));
   for (let day = today ? addDaysISO(today, 1) : first; day <= last; day = addDaysISO(day, 1)) {
-    for (const s of d.subscriptions) if (subscriptionOccursOn(s, day)) out.push({ kind: 'subscription', id: s.id, name: s.name, date: day, amount: s.amount, sign: -1 });
+    for (const s of d.subscriptions) if (!paidSubs.has(s.id) && subscriptionOccursOn(s, day)) out.push({ kind: 'subscription', id: s.id, name: s.name, date: day, amount: s.amount, sign: -1 });
   }
   return out.sort((a, b) => (a.late === b.late ? 0 : a.late ? -1 : 1) || a.date.localeCompare(b.date) || ORDER[a.kind] - ORDER[b.kind]);
 }
@@ -74,4 +80,11 @@ export function simulate(today: string, balance: number, d: MoneyData, s: Simula
   const nowSim = add(now, [...(s.monthly ? [extra('Nova assinatura', s.monthly, today)] : []), ...(s.once ? [extra('Gasto único', s.once, today)] : [])], balance);
   const nextSim = add(next, s.monthly ? [extra('Nova assinatura', s.monthly, `${next.y}-${pad(next.m)}-01`)] : [], nowSim.end);
   return [nowSim, nextSim];
+}
+
+// Gasto cujo nome contém o nome de uma assinatura ativa ("netflix dezembro" → Netflix).
+const normName = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+export function matchSubscription(description: string, subs: Subscription[]): string | null {
+  const text = normName(description);
+  return subs.find((s) => s.active && normName(s.name) && text.includes(normName(s.name)))?.id ?? null;
 }

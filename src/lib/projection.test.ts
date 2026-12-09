@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectMonths, simulate } from './projection';
+import { matchSubscription, projectMonths, simulate } from './projection';
 import type { Bill, Income, Subscription } from './types';
 
 const bill = (o: Partial<Bill>): Bill => ({ id: 'b', name: 'Conta', due_day: 1, amount: null, remind_days: null, active: true, created_at: '2026-12-01T12:00:00Z', ...o });
@@ -55,4 +55,18 @@ describe('projeção do dinheiro', () => {
     expect(sim[0].end).toBe(1070);
     expect(sim[1].end).toBe(2808.1);
   });
+
+  it('assinatura já paga no mês (gasto ligado a ela) não é descontada de novo', () => {
+    const pago = { ...money, expenses: [{ subscription_id: 'net', date: '2026-12-09' }] };
+    const [d, j] = projectMonths('2026-12-10', 1230, pago);
+    expect(d.items.map((i) => i.name)).not.toContain('Netflix');
+    expect(d.end).toBe(1420);
+    expect(j.items.map((i) => i.name)).toContain('Netflix'); // o mês que vem continua cobrando
+  });
+
+  it('gasto com o nome da assinatura é ligado a ela sozinho', () => {
+    expect(matchSubscription('netflix dezembro', money.subscriptions)).toBe('net');
+    expect(matchSubscription('mercado', money.subscriptions)).toBeNull();
+  });
 });
+

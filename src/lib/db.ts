@@ -200,7 +200,7 @@ export async function unpayBill(billId: string, date: string): Promise<void> {
 
 // Gastos avulsos do mês: registrar tira do "hoje tenho"; apagar devolve.
 export async function listExpenses(fromDate: string): Promise<Expense[]> {
-  const rows = check(await supabase.from('expenses').select('id, date, description, amount, category').gte('date', fromDate).order('date', { ascending: false }).order('created_at', { ascending: false })) ?? [];
+  const rows = check(await supabase.from('expenses').select('id, date, description, amount, category, subscription_id').gte('date', fromDate).order('date', { ascending: false }).order('created_at', { ascending: false })) ?? [];
   return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
 }
 export async function addExpense(e: Omit<Expense, 'id'>): Promise<void> {

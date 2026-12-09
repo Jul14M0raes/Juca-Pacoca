@@ -8,7 +8,7 @@ import {
 } from '@/lib/db';
 import { byCategory, type Category, CATEGORIES, categoryLabel, type CustomCategory, guessCategory, parseExpense } from '@/lib/expenses';
 import { amountText, askAmount, billDueDate, brl, parseBRL, paymentOf } from '@/lib/money';
-import { type Flow, incomeDate, type MoneyData, type MonthProjection, projectMonths, simulate } from '@/lib/projection';
+import { type Flow, incomeDate, matchSubscription, type MoneyData, type MonthProjection, projectMonths, simulate } from '@/lib/projection';
 import type { Bill, Expense, Income, Subscription } from '@/lib/types';
 
 type Tab = 'mes' | 'simular' | 'cadastros';
@@ -41,6 +41,7 @@ export default function Dinheiro() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [spent, setSpent] = useState('');
   const [category, setCategory] = useState<string | null>(null); // null = adivinhar pelo texto
+  const [unlinkSub, setUnlinkSub] = useState(false);
   const [cats, setCats] = useState<CustomCategory[]>([]);
   const [editingExpense, setEditingExpense] = useState<string | null>(null);
   const [cat, setCatEdit] = useState<Partial<CustomCategory> | null>(null);
@@ -49,7 +50,7 @@ export default function Dinheiro() {
     try {
       const [agenda, incomes, receipts, bal, exps, myCats] = await Promise.all([loadAgendaData(), listIncomes(), listReceipts(), getBalance(), listExpenses(`${todayISO().slice(0, 7)}-01`), listCategories()]);
       setExpenses(exps); setCats(myCats);
-      setMoney({ bills: agenda.bills ?? [], payments: agenda.payments ?? [], subscriptions: agenda.subscriptions ?? [], incomes, receipts });
+      setMoney({ bills: agenda.bills ?? [], payments: agenda.payments ?? [], subscriptions: agenda.subscriptions ?? [], incomes, receipts, expenses: exps });
       setBal(bal);
     } catch {
       setError('Sem conexão: não deu para carregar o dinheiro.');
@@ -89,6 +90,15 @@ export default function Dinheiro() {
     if (amount !== null) run(() => receiveIncome(f.id, f.date, amount));
   }
   const parsed = parseExpense(spent);
+  // Gasto com o nome de uma assinatura vira o pagamento dela (dá para desligar antes de salvar).
+  const matchedSub = parsed ? matchSubscription(parsed.description, money.subscriptions) : null;
+  const autoSub = unlinkSub ? null : matchedSub;
+  function paySubscription(f: Flow) {
+    const typed = prompt(`Quanto foi cobrado de ${f.name}?`, amountText(f.amount));
+    if (typed === null) return;
+    const amount = parseBRL(typed);
+    if (amount) run(() => addExpense({ date: today!, description: f.name, amount, category: guessCategory(f.name, cats), subscription_id: f.id }));
+  }
   const guessed = category ?? (parsed ? guessCategory(parsed.description, cats) : 'outros');
   // Todas as categorias: as do app e as minhas.
   const allCats: [string, string][] = [...(Object.keys(CATEGORIES) as Category[]).map((c): [string, string] => [c, CATEGORIES[c]]), ...cats.map((c): [string, string] => [c.id, c.name])];
@@ -102,7 +112,8 @@ export default function Dinheiro() {
     e.preventDefault();
     if (!parsed) return;
     run(async () => {
-      await addExpense({ date: today!, description: parsed.description, amount: parsed.amount, category: guessed });
+      await addExpense({ date: today!, description: parsed.description, amount: parsed.amount, category: guessed, subscription_id: autoSub });
+      setUnlinkSub(false);
       setSpent(''); setCategory(null);
     });
   }
@@ -130,6 +141,7 @@ export default function Dinheiro() {
           <strong className={f.sign > 0 ? 'in' : 'out'}>{f.amount === null ? 'valor varia' : signed(f.sign * f.amount)}</strong>
           {current && f.kind === 'bill' && <button type="button" className="btn" onClick={() => pay(f)}>Paguei</button>}
           {current && f.kind === 'income' && <button type="button" className="btn" onClick={() => receive(f)}>Recebi</button>}
+          {current && f.kind === 'subscription' && <button type="button" className="btn" onClick={() => paySubscription(f)}>Paguei</button>}
         </div>
       ))}
       <div className={`proj-end ${p.end < 0 ? 'neg' : ''}`}>
@@ -187,6 +199,12 @@ export default function Dinheiro() {
               parsed
                 ? <div className="spend-preview">
                     <span>{parsed.description} · <strong>{brl(parsed.amount)}</strong></span>
+                    {matchedSub && (
+                      <label className="row muted" style={{ gap: 8 }}>
+                        <input type="checkbox" checked={!unlinkSub} onChange={(e) => setUnlinkSub(!e.target.checked)} style={{ width: 20, height: 20 }} />
+                        Pagamento da assinatura {money.subscriptions.find((x) => x.id === matchedSub)?.name}
+                      </label>
+                    )}
                     <div className="cats" role="radiogroup" aria-label="Categoria">
                       {allCats.map(([c, label]) => (
                         <button key={c} type="button" role="radio" aria-checked={guessed === c} className={guessed === c ? 'pill on' : 'pill'} onClick={() => setCategory(c)}>{label}</button>
@@ -239,14 +257,14 @@ export default function Dinheiro() {
                 ))}
               </div>
               {expenses.map((x) => editingExpense === x.id ? (
-                <ExpenseEditor key={x.id} initial={x} categories={allCats} onCancel={() => setEditingExpense(null)}
+                <ExpenseEditor key={x.id} initial={x} categories={allCats} subscriptions={money.subscriptions} onCancel={() => setEditingExpense(null)}
                   onSave={(next) => run(() => updateExpense(x, next))}
                   onDelete={() => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x))} />
               ) : (
                 <div key={x.id} className="card row flow">
                   <button type="button" className="plain" style={{ flex: 1, minWidth: 0, textAlign: 'left' }} onClick={() => setEditingExpense(x.id)} aria-label={`Editar ${x.description}`}>
                     <div>{x.description}</div>
-                    <div className="sub">{ddmm(x.date)} · {categoryLabel(x.category, cats)}</div>
+                    <div className="sub">{ddmm(x.date)} · {categoryLabel(x.category, cats)}{x.subscription_id && ` · assinatura ${money.subscriptions.find((sub) => sub.id === x.subscription_id)?.name ?? ''}`}</div>
                   </button>
                   <strong className="out">− {brl(x.amount)}</strong>
                 </div>
@@ -480,17 +498,18 @@ function IncomeEditor({ initial, onSave, onCancel, onDelete }: {
   );
 }
 
-function ExpenseEditor({ initial, categories, onSave, onCancel, onDelete }: {
-  initial: Expense; categories: [string, string][]; onSave: (e: Omit<Expense, 'id'>) => void; onCancel: () => void; onDelete: () => void;
+function ExpenseEditor({ initial, categories, subscriptions, onSave, onCancel, onDelete }: {
+  initial: Expense; categories: [string, string][]; subscriptions: Subscription[]; onSave: (e: Omit<Expense, 'id'>) => void; onCancel: () => void; onDelete: () => void;
 }) {
   const [description, setDescription] = useState(initial.description);
   const [amount, setAmount] = useState(amountText(initial.amount));
   const [date, setDate] = useState(initial.date);
   const [category, setCategory] = useState(initial.category);
+  const [subId, setSubId] = useState(initial.subscription_id ?? '');
   const value = parseBRL(amount);
   return (
     <form className="card" style={{ display: 'grid', gap: 14 }}
-      onSubmit={(e) => { e.preventDefault(); if (description.trim() && value && date) onSave({ description: description.trim(), amount: value, date, category }); }}>
+      onSubmit={(e) => { e.preventDefault(); if (description.trim() && value && date) onSave({ description: description.trim(), amount: value, date, category, subscription_id: subId || null }); }}>
       <label className="field"><span>Nome do gasto</span><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} required autoFocus /></label>
       <div className="row" style={{ alignItems: 'end' }}>
         <label className="field" style={{ flex: 1 }}><span>Valor</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
@@ -502,6 +521,14 @@ function ExpenseEditor({ initial, categories, onSave, onCancel, onDelete }: {
           {categories.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
       </label>
+      {subscriptions.length > 0 && (
+        <label className="field"><span>É pagamento de uma assinatura?</span>
+          <select className="input" value={subId} onChange={(e) => setSubId(e.target.value)}>
+            <option value="">Não</option>
+            {subscriptions.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}{sub.active ? '' : ' (cancelada)'}</option>)}
+          </select>
+        </label>
+      )}
       <Buttons onCancel={onCancel} onDelete={onDelete} />
     </form>
   );
