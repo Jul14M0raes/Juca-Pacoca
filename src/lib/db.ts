@@ -3,7 +3,7 @@ import { type Column, movePatch } from './board';
 import { hhmm } from './dates';
 import { monthKey } from './money';
 import { computeReminders } from './reminders';
-import type { Account, AgendaData, Bill, Certificate, EventItem, Income, IncomeReceipt, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
+import type { Account, AgendaData, Bill, Certificate, EventItem, Expense, Income, IncomeReceipt, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -195,6 +195,23 @@ export async function unpayBill(billId: string, date: string): Promise<void> {
   const prev = check(await supabase.from('bill_payments').delete().eq('bill_id', billId).eq('month', monthKey(date)).select('amount').maybeSingle());
   await adjustBalance(Number(prev?.amount ?? 0));
   syncSoon();
+}
+
+// Gastos avulsos do mês: registrar tira do "hoje tenho"; apagar devolve.
+export async function listExpenses(fromDate: string): Promise<Expense[]> {
+  const rows = check(await supabase.from('expenses').select('id, date, description, amount, category').gte('date', fromDate).order('date', { ascending: false }).order('created_at', { ascending: false })) ?? [];
+  return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+}
+export async function addExpense(e: Omit<Expense, 'id'>): Promise<void> {
+  check(await supabase.from('expenses').insert(e));
+  await adjustBalance(-e.amount);
+}
+export async function setExpenseCategory(id: string, category: string): Promise<void> {
+  check(await supabase.from('expenses').update({ category }).eq('id', id));
+}
+export async function deleteExpense(e: Expense): Promise<void> {
+  check(await supabase.from('expenses').delete().eq('id', e.id));
+  await adjustBalance(e.amount);
 }
 
 // "Recebi": marca a entrada no mês e soma no saldo; desfazer tira.

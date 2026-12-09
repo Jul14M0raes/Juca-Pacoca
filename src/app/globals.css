@@ -284,3 +284,15 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .proj-end strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .proj-end.neg strong { color: var(--danger); }
 .sim-note { margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--border-strong); color: var(--text-2); font-size: 13.5px; }
+
+/* Gasto rápido */
+.spend { display: grid; gap: 10px; margin-top: 12px; }
+.spend-preview { display: grid; gap: 8px; }
+.cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.cats .pill { min-height: 36px; font-size: 13px; padding: 0 12px; }
+.cat-sums { display: grid; gap: 6px; margin-bottom: 4px; }
+.cat-sum { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; overflow: hidden; font-size: 13.5px; }
+.cat-sum > * { position: relative; }
+.cat-bar { position: absolute !important; inset: 0 auto 0 0; background: var(--accent-soft); border-radius: 8px; }
+.cat-sum strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.cat-select { background: transparent; border: 0; color: var(--text-2); font-size: 13px; padding: 0; cursor: pointer; }

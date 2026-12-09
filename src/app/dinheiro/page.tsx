@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pills } from '@/components/Pills';
 import { fromISO, monthName, todayISO } from '@/lib/dates';
 import {
-  deleteBill, deleteIncome, deleteSubscription, getBalance, listIncomes, listReceipts, loadAgendaData, payBill,
-  receiveIncome, saveBill, saveIncome, saveSubscription, setBalance, unpayBill, unreceiveIncome,
+  addExpense, deleteBill, deleteExpense, deleteIncome, deleteSubscription, getBalance, listExpenses, listIncomes, listReceipts, loadAgendaData, payBill,
+  receiveIncome, saveBill, saveIncome, saveSubscription, setBalance, setExpenseCategory, unpayBill, unreceiveIncome,
 } from '@/lib/db';
+import { byCategory, type Category, CATEGORIES, guessCategory, parseExpense } from '@/lib/expenses';
 import { amountText, askAmount, billDueDate, brl, parseBRL, paymentOf } from '@/lib/money';
 import { type Flow, incomeDate, type MoneyData, type MonthProjection, projectMonths, simulate } from '@/lib/projection';
-import type { Bill, Income, Subscription } from '@/lib/types';
+import type { Bill, Expense, Income, Subscription } from '@/lib/types';
 
 type Tab = 'mes' | 'simular' | 'cadastros';
 type Reg = 'contas' | 'assinaturas' | 'entradas';
@@ -36,10 +37,15 @@ export default function Dinheiro() {
   const [off, setOff] = useState<string[]>([]);
   const [whatIf, setWhatIf] = useState('');
   const [once, setOnce] = useState('');
+  // Gasto rápido
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [spent, setSpent] = useState('');
+  const [category, setCategory] = useState<Category | null>(null); // null = adivinhar pelo texto
 
   const load = useCallback(async () => {
     try {
-      const [agenda, incomes, receipts, bal] = await Promise.all([loadAgendaData(), listIncomes(), listReceipts(), getBalance()]);
+      const [agenda, incomes, receipts, bal, exps] = await Promise.all([loadAgendaData(), listIncomes(), listReceipts(), getBalance(), listExpenses(`${todayISO().slice(0, 7)}-01`)]);
+      setExpenses(exps);
       setMoney({ bills: agenda.bills ?? [], payments: agenda.payments ?? [], subscriptions: agenda.subscriptions ?? [], incomes, receipts });
       setBal(bal);
     } catch {
@@ -79,6 +85,18 @@ export default function Dinheiro() {
     const amount = parseBRL(typed);
     if (amount !== null) run(() => receiveIncome(f.id, f.date, amount));
   }
+  const parsed = parseExpense(spent);
+  const cat: Category = category ?? (parsed ? guessCategory(parsed.description) : 'outros');
+  function saveExpense(e: React.FormEvent) {
+    e.preventDefault();
+    if (!parsed) return;
+    run(async () => {
+      await addExpense({ date: today!, description: parsed.description, amount: parsed.amount, category: cat });
+      setSpent(''); setCategory(null);
+    });
+  }
+  const monthSpent = Math.round(expenses.reduce((s, x) => s + x.amount, 0) * 100) / 100;
+
   function saveBalanceText(e: React.FormEvent) {
     e.preventDefault();
     const v = parseBRL(balanceText.replace(/^-\s*/, ''));
@@ -147,8 +165,59 @@ export default function Dinheiro() {
               </form>
             )}
           </section>
+          <form className="spend" onSubmit={saveExpense}>
+            <label htmlFor="gastei" className="sr-only">Gastei</label>
+            <div className="row">
+              <input id="gastei" className="input" placeholder="Gastei… ex.: uber 18,50" value={spent} autoComplete="off"
+                onChange={(e) => setSpent(e.target.value)} enterKeyHint="done" />
+              <button className="btn btn-primary" disabled={!parsed}>Gastei</button>
+            </div>
+            {spent && (
+              parsed
+                ? <div className="spend-preview">
+                    <span>{parsed.description} · <strong>{brl(parsed.amount)}</strong></span>
+                    <div className="cats" role="radiogroup" aria-label="Categoria">
+                      {(Object.keys(CATEGORIES) as Category[]).map((c) => (
+                        <button key={c} type="button" role="radio" aria-checked={cat === c} className={cat === c ? 'pill on' : 'pill'} onClick={() => setCategory(c)}>{CATEGORIES[c]}</button>
+                      ))}
+                    </div>
+                  </div>
+                : <span className="muted">Coloque o valor, ex.: “mercado 45,90”.</span>
+            )}
+          </form>
           {balance === null && <p className="muted">Comece dizendo quanto tem hoje. A partir daí o app projeta este mês e o próximo.</p>}
           {balance && <div className="proj-grid">{monthBlock(real[0], true)}{monthBlock(real[1], false)}</div>}
+
+          {expenses.length > 0 && (
+            <section className="proj" style={{ marginTop: 20 }}>
+              <h2 className="section-label">Gastos de {monthName(fromISO(today).getMonth() + 1)} <span>{brl(monthSpent)}</span></h2>
+              <div className="cat-sums">
+                {byCategory(expenses).map(([c, v]) => (
+                  <span key={c} className="cat-sum">
+                    <span className="cat-bar" style={{ width: `${Math.max(6, (v / monthSpent) * 100)}%` }} />
+                    <span>{CATEGORIES[c as Category] ?? c}</span><strong>{brl(v)}</strong>
+                  </span>
+                ))}
+              </div>
+              {expenses.map((x) => (
+                <div key={x.id} className="card row flow">
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div>{x.description}</div>
+                    <div className="sub">
+                      {ddmm(x.date)} ·{' '}
+                      <select className="cat-select" aria-label={`Categoria de ${x.description}`} value={x.category}
+                        onChange={(e) => run(() => setExpenseCategory(x.id, e.target.value))}>
+                        {(Object.keys(CATEGORIES) as Category[]).map((c) => <option key={c} value={c}>{CATEGORIES[c]}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <strong className="out">− {brl(x.amount)}</strong>
+                  <button type="button" className="btn" aria-label={`Apagar ${x.description}`}
+                    onClick={() => confirm(`Apagar “${x.description}”? O valor volta para o seu saldo.`) && run(() => deleteExpense(x))}>×</button>
+                </div>
+              ))}
+            </section>
+          )}
         </>
       )}
 
