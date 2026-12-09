@@ -6,6 +6,7 @@ import { TaskForm } from '@/components/TaskForm';
 import { buildDays, overdueBills, overdueTasks } from '@/lib/agenda';
 import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
 import { longDate, shortDate, todayISO } from '@/lib/dates';
+import { holidayOn } from '@/lib/holidays';
 import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, payBill, saveTask, sendCapture } from '@/lib/db';
 import { askAmount, isPaid } from '@/lib/money';
 import { enablePush, pushSupported } from '@/lib/push';
@@ -174,7 +175,7 @@ export default function Home() {
       <div className="days" style={{ marginTop: 20 }}>
         {days.map((d) => (
           <section key={d.date} className="day">
-            <h2 className="section-label">{d.label} · {shortDate(d.date)}</h2>
+            <h2 className="section-label">{d.label} · {shortDate(d.date)}{holidayOn(d.date) && <span className="holiday-chip">{holidayOn(d.date)!.name}</span>}</h2>
             {d.items.length ? d.items.map(row) : <p className="muted">Nada por aqui</p>}
           </section>
         ))}

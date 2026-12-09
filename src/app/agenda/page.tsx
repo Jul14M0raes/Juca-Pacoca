@@ -109,7 +109,7 @@ function Agenda() {
                 <button key={c.date} type="button" aria-pressed={c.date === selected}
                   aria-label={`${longDate(c.date)}${holiday ? `, ${holiday.name}` : ''}${marks ? `, tem ${marks}` : ''}`}
                   title={holiday?.name}
-                  className={[c.inMonth ? '' : 'out', c.date === today ? 'today' : '', holiday && !holiday.optional ? 'holiday' : ''].join(' ')}
+                  className={[c.inMonth ? '' : 'out', c.date === today ? 'today' : '', holiday ? (holiday.optional ? 'holiday optional' : 'holiday') : ''].join(' ')}
                   onClick={() => setSelected(c.date)}>
                   <span>{fromISO(c.date).getDate()}</span>
                   <span className="marks" aria-hidden="true">
@@ -120,6 +120,13 @@ function Agenda() {
                 </button>
               );
             })}
+          </div>
+          <div className="legend" aria-hidden="true">
+            <span><i className="lg-holiday" />feriado</span>
+            <span><i className="lg-optional" />ponto facultativo</span>
+            <span><i className="mark-event" />evento</span>
+            <span><i className="mark-routine" />rotina</span>
+            <span><i className="mark-money" />conta</span>
           </div>
         </div>
 
