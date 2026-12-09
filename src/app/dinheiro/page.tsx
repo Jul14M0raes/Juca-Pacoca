@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { get, set } from 'idb-keyval';
 import { Pills } from '@/components/Pills';
+import { StatementImport } from '@/components/StatementImport';
 import { fromISO, monthName, todayISO } from '@/lib/dates';
 import {
   addExpense, deleteBill, deleteCategory, listCategories, saveCategory, updateExpense, deleteExpense, deleteIncome, deleteSubscription, getBalance, listExpenses, listIncomes, listReceipts, loadAgendaData, payBill,
@@ -9,6 +11,7 @@ import {
 import { byCategory, type Category, CATEGORIES, categoryLabel, type CustomCategory, guessCategory, parseExpense } from '@/lib/expenses';
 import { amountText, askAmount, billDueDate, brl, parseBRL, paymentOf } from '@/lib/money';
 import { type Flow, incomeDate, matchSubscription, type MoneyData, type MonthProjection, projectMonths, simulate } from '@/lib/projection';
+import { enqueueExpense, flushExpenses, pendingExpenses, type QueuedExpense } from '@/lib/offline-expenses';
 import type { Bill, Expense, Income, Subscription } from '@/lib/types';
 
 type Tab = 'mes' | 'simular' | 'cadastros';
@@ -33,6 +36,8 @@ export default function Dinheiro() {
   const [sub, setSub] = useState<Partial<Subscription> | null>(null);
   const [income, setIncome] = useState<Partial<Income> | null>(null);
   const [error, setError] = useState('');
+  const [offlineSince, setOfflineSince] = useState<string | null>(null); // mostrando a última cópia salva no aparelho
+  const [queued, setQueued] = useState<QueuedExpense[]>([]); // gastos esperando internet
   // Simulação: nada disso é salvo nem mexe nos números reais.
   const [off, setOff] = useState<string[]>([]);
   const [whatIf, setWhatIf] = useState('');
@@ -47,23 +52,34 @@ export default function Dinheiro() {
   const [cat, setCatEdit] = useState<Partial<CustomCategory> | null>(null);
 
   const load = useCallback(async () => {
+    // Antes de tudo, sobe o que foi anotado sem internet.
+    await flushExpenses((e) => addExpense(e)).catch(() => 0);
+    setQueued(await pendingExpenses());
     try {
       const [agenda, incomes, receipts, bal, exps, myCats] = await Promise.all([loadAgendaData(), listIncomes(), listReceipts(), getBalance(), listExpenses(`${todayISO().slice(0, 7)}-01`), listCategories()]);
       setExpenses(exps); setCats(myCats);
       setMoney({ bills: agenda.bills ?? [], payments: agenda.payments ?? [], subscriptions: agenda.subscriptions ?? [], incomes, receipts, expenses: exps });
-      setBal(bal);
+      setBal(bal); setOfflineSince(null);
+      const snapshot = { agenda, incomes, receipts, bal, exps, myCats, at: new Date().toISOString() };
+      set('dinheiro', snapshot).catch(() => {});
     } catch {
-      setError('Sem conexão: não deu para carregar o dinheiro.');
+      // Sem internet: mostra a última cópia guardada no aparelho (dá para anotar gastos mesmo assim).
+      const c = await get('dinheiro').catch(() => null);
+      if (!c) { setError('Sem conexão: não deu para carregar o dinheiro.'); return; }
+      setExpenses(c.exps); setCats(c.myCats); setBal(c.bal);
+      setMoney({ bills: c.agenda.bills ?? [], payments: c.agenda.payments ?? [], subscriptions: c.agenda.subscriptions ?? [], incomes: c.incomes, receipts: c.receipts, expenses: c.exps });
+      setOfflineSince(c.at);
     }
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- data do aparelho só existe no navegador
     setToday(todayISO());
     load();
+    window.addEventListener('online', load);
     // Voltou do segundo plano noutro dia (ou noutro mês): recalcula.
     const resume = () => { if (document.visibilityState === 'visible') setToday(todayISO()); };
     document.addEventListener('visibilitychange', resume);
-    return () => document.removeEventListener('visibilitychange', resume);
+    return () => { document.removeEventListener('visibilitychange', resume); window.removeEventListener('online', load); };
   }, [load]);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -111,11 +127,19 @@ export default function Dinheiro() {
   function saveExpense(e: React.FormEvent) {
     e.preventDefault();
     if (!parsed) return;
-    run(async () => {
-      await addExpense({ date: today!, description: parsed.description, amount: parsed.amount, category: guessed, subscription_id: autoSub });
-      setUnlinkSub(false);
-      setSpent(''); setCategory(null);
-    });
+    const item = { id: crypto.randomUUID(), date: today!, description: parsed.description, amount: parsed.amount, category: guessed, subscription_id: autoSub };
+    setUnlinkSub(false); setSpent(''); setCategory(null);
+    (async () => {
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        await addExpense(item);
+        await load();
+      } catch {
+        // Sem internet (ou caiu no meio): guarda no aparelho; sobe sozinho quando a conexão voltar.
+        await enqueueExpense(item);
+        setQueued(await pendingExpenses());
+      }
+    })();
   }
   const monthSpent = Math.round(expenses.reduce((s, x) => s + x.amount, 0) * 100) / 100;
 
@@ -158,6 +182,7 @@ export default function Dinheiro() {
     <>
       <h1>Dinheiro</h1>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {offlineSince && <p className="muted" role="status">Sem internet: mostrando os números de {new Date(offlineSince).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Os gastos que você anotar sobem quando a conexão voltar.</p>}
 
       <div className="pills" role="tablist" aria-label="Parte do Dinheiro">
         {([['mes', 'Mês'], ['simular', 'Simular'], ['cadastros', 'Cadastros']] as [Tab, string][]).map(([t, label]) => (
@@ -244,6 +269,21 @@ export default function Dinheiro() {
               </section>
             );
           })()}
+
+          {queued.length > 0 && (
+            <section className="proj" style={{ marginTop: 20 }}>
+              <h2 className="section-label">Esperando internet <span>{brl(queued.reduce((s, q) => s + q.amount, 0))}</span></h2>
+              <p className="muted" style={{ margin: 0 }}>Ainda não saíram do “Hoje tenho”. Sobem sozinhos quando a conexão voltar.</p>
+              {queued.map((q) => (
+                <div key={q.id} className="card row flow" style={{ opacity: 0.75 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}><div>⏳ {q.description}</div><div className="sub">{ddmm(q.date)} · {categoryLabel(q.category, cats)}</div></div>
+                  <strong className="out">− {brl(q.amount)}</strong>
+                </div>
+              ))}
+            </section>
+          )}
+
+          {!offlineSince && <StatementImport cats={cats} subscriptions={money.subscriptions} incomes={money.incomes} categories={allCats} onDone={load} />}
 
           {expenses.length > 0 && (
             <section className="proj" style={{ marginTop: 20 }}>

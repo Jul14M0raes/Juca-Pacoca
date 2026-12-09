@@ -203,10 +203,27 @@ export async function listExpenses(fromDate: string): Promise<Expense[]> {
   const rows = check(await supabase.from('expenses').select('id, date, description, amount, category, subscription_id').gte('date', fromDate).order('date', { ascending: false }).order('created_at', { ascending: false })) ?? [];
   return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
 }
-export async function addExpense(e: Omit<Expense, 'id'>): Promise<void> {
-  check(await supabase.from('expenses').insert(e));
-  await adjustBalance(-e.amount);
+// Com id (gasto que veio da fila sem internet): enviar de novo não duplica nem desconta duas vezes.
+export async function addExpense(e: Omit<Expense, 'id'> & { id?: string }): Promise<void> {
+  const rows = check(await supabase.from('expenses').upsert(e, { onConflict: 'id', ignoreDuplicates: true }).select('id')) ?? [];
+  if (rows.length) await adjustBalance(-e.amount);
 }
+// Importar extrato: grava saídas como gastos e entradas como recebidas, sem mexer no saldo
+// (o extrato já traz o saldo final; quem decide usar é a tela). N° do documento evita duplicar.
+export type ImportRow = { ref: string; date: string; description: string; amount: number; kind: 'in' | 'out'; category: string; subscription_id: string | null };
+export async function importStatement(rows: ImportRow[]): Promise<number> {
+  const { data } = await supabase.auth.getSession();
+  const user_id = data.session!.user.id;
+  const outs = rows.filter((r) => r.kind === 'out').map((r) => ({
+    user_id, import_ref: r.ref, date: r.date, description: r.description, amount: r.amount, category: r.category, subscription_id: r.subscription_id,
+  }));
+  const ins = rows.filter((r) => r.kind === 'in').map((r) => ({ user_id, import_ref: r.ref, name: r.description, amount: r.amount, monthly: false, date: r.date }));
+  const savedOut = outs.length ? check(await supabase.from('expenses').upsert(outs, { onConflict: 'user_id,import_ref', ignoreDuplicates: true }).select('id')) ?? [] : [];
+  const savedIn = ins.length ? check(await supabase.from('incomes').upsert(ins, { onConflict: 'user_id,import_ref', ignoreDuplicates: true }).select('id, amount, date')) ?? [] : [];
+  if (savedIn.length) check(await supabase.from('income_receipts').insert(savedIn.map((i) => ({ income_id: i.id, month: monthKey(i.date), amount: i.amount }))));
+  return savedOut.length + savedIn.length;
+}
+
 // Editar: o saldo muda só a diferença de valor.
 export async function updateExpense(prev: Expense, next: Omit<Expense, 'id'>): Promise<void> {
   check(await supabase.from('expenses').update(next).eq('id', prev.id));

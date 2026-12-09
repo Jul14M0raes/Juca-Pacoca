@@ -1,10 +1,10 @@
 // Service worker do Juca: guarda o app para abrir sem internet, mostra os avisos
 // e abre o app no lugar certo ao tocar.
-const CACHE = 'juca-v6';
+const CACHE = 'juca-v7';
 
 // Na instalação, guarda as telas de entrada e os arquivos do build que elas usam:
 // a primeira visita carrega antes do service worker existir, então nada dela ficou em cache.
-const SHELL = ['/', '/login', '/compartilhar'];
+const SHELL = ['/', '/login', '/compartilhar', '/dinheiro'];
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
