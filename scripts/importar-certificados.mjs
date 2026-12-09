@@ -18,7 +18,8 @@ function ask(q, hidden = false) {
 }
 
 const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
-const email = await ask('E-mail do Juca: ');
+const user = await ask('Usuário do Juca (o mesmo do login): ');
+const email = user.includes('@') ? user : `${user.toLowerCase()}@juca.app`; // igual ao login do app
 const password = await ask('Senha (não aparece): ', true);
 const { data: auth, error: authErr } = await supabase.auth.signInWithPassword({ email, password });
 if (authErr) { console.error('Não entrou:', authErr.message); process.exit(1); }
