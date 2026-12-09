@@ -58,4 +58,13 @@ describe('agenda', () => {
     expect(overdueBills('2026-12-08', { ...data, bills: [{ ...luz, created_at: new Date(2026, 11, 8, 10).toISOString() }] })).toEqual([]);
     expect(overdueBills('2026-12-08', { ...data, payments: [{ bill_id: 'luz', month: '2026-12-01', amount: 100 }] })).toEqual([]);
   });
+
+  it('feriado nacional aparece primeiro no dia, inclusive no Início', () => {
+    const empty = { tasks: [task({ id: 'x', due_date: '2027-04-21', due_time: '08:00' })], events: [], routines: [], exceptions: [] };
+    expect(itemsOn('2027-04-21', empty).map((i) => [i.kind, i.title, i.subtitle])).toEqual([
+      ['holiday', 'Tiradentes', 'feriado nacional'], ['task', 'x', null],
+    ]);
+    expect(itemsOn('2027-02-09', empty)[0].subtitle).toBe('ponto facultativo');
+    expect(buildDays('2027-04-21', 1, empty)[0].items[0].kind).toBe('holiday');
+  });
 });

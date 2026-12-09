@@ -7,6 +7,7 @@ import { ItemRow } from '@/components/ItemRow';
 import { Pills } from '@/components/Pills';
 import { itemsOn, monthCells } from '@/lib/agenda';
 import { fromISO, longDate, monthName, todayISO, WEEKDAYS_SHORT } from '@/lib/dates';
+import { holidayOn } from '@/lib/holidays';
 import { deleteEvent, loadAgendaData, saveEvent, saveRoutineException } from '@/lib/db';
 import type { AgendaData, AgendaItem, EventItem } from '@/lib/types';
 
@@ -102,11 +103,13 @@ function Agenda() {
               const hasEvent = items.some((i) => i.kind === 'event');
               const hasRoutine = items.some((i) => i.kind === 'routine');
               const hasMoney = items.some((i) => i.kind === 'bill' || i.kind === 'subscription');
+              const holiday = holidayOn(c.date);
               const marks = [hasEvent && 'evento', hasRoutine && 'rotina', hasMoney && 'conta'].filter(Boolean).join(', ');
               return (
                 <button key={c.date} type="button" aria-pressed={c.date === selected}
-                  aria-label={`${longDate(c.date)}${marks ? `, tem ${marks}` : ''}`}
-                  className={[c.inMonth ? '' : 'out', c.date === today ? 'today' : ''].join(' ')}
+                  aria-label={`${longDate(c.date)}${holiday ? `, ${holiday.name}` : ''}${marks ? `, tem ${marks}` : ''}`}
+                  title={holiday?.name}
+                  className={[c.inMonth ? '' : 'out', c.date === today ? 'today' : '', holiday && !holiday.optional ? 'holiday' : ''].join(' ')}
                   onClick={() => setSelected(c.date)}>
                   <span>{fromISO(c.date).getDate()}</span>
                   <span className="marks" aria-hidden="true">

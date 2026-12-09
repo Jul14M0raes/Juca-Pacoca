@@ -1,4 +1,5 @@
 import { addDaysISO, dayLabel, daysInMonth, toISO, weekdayOf } from './dates';
+import { holidayOn } from './holidays';
 import { billDueDate, brl, paymentOf, subscriptionOccursOn } from './money';
 import { routineSessions } from './routine';
 import type { AgendaData, AgendaItem, Bill, Day, EventItem, Task } from './types';
@@ -40,8 +41,11 @@ export function itemsOn(date: string, data: AgendaData): AgendaItem[] {
       items.push({ kind: 'subscription', id: s.id, title: s.name, time: null, list_id: null, subtitle: `${brl(s.amount)} · renovação`, date });
     }
   }
-  // Com hora primeiro, em ordem de hora; sem hora no fim (sort é estável).
-  return items.sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+  // Com hora primeiro, em ordem de hora; sem hora no fim (sort é estável). Feriado abre o dia.
+  items.sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+  const h = holidayOn(date);
+  if (h) items.unshift({ kind: 'holiday', id: `feriado-${date}`, title: h.name, time: null, list_id: null, subtitle: h.optional ? 'ponto facultativo' : 'feriado nacional', date });
+  return items;
 }
 
 function billItem(b: Bill, date: string, data: AgendaData): AgendaItem {

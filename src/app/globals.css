@@ -101,6 +101,7 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .month button { min-height: 48px; border-radius: 10px; border: 1px solid transparent; background: transparent; cursor: pointer; display: grid; place-items: center; gap: 2px; padding: 4px 0; }
 .month button.out { color: #6b6e7d; }
 .month button.today { border-color: var(--accent); }
+.month button.holiday { color: #e0a387; font-weight: 600; } /* feriado: número em argila, como nos calendários de papel */
 .month button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .marks { display: flex; gap: 3px; height: 8px; }
 .mark-event { width: 7px; height: 7px; background: var(--event-text); }

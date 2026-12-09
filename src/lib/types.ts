@@ -71,7 +71,7 @@ export type Session = {
 };
 
 export type AgendaItem = {
-  kind: 'task' | 'event' | 'routine' | 'bill' | 'subscription';
+  kind: 'task' | 'event' | 'routine' | 'bill' | 'subscription' | 'holiday';
   id: string;
   title: string;
   time: string | null;
