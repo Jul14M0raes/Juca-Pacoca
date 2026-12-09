@@ -75,18 +75,20 @@ export function buildDays(today: string, n: number, data: AgendaData): Day[] {
   });
 }
 
-// Contas deste mês que já venceram e não foram pagas.
-// ponytail: só o mês atual; meses anteriores esquecidos não voltam como atrasados.
+// Contas vencidas e não pagas, do mês do cadastro (ou de até 12 meses atrás) até hoje. Mais antiga primeiro.
 export function overdueBills(today: string, data: AgendaData): AgendaItem[] {
-  const y = +today.slice(0, 4), m = +today.slice(5, 7);
-  return (data.bills ?? [])
-    .filter((b) => {
-      const due = billDueDate(b, y, m);
-      // Cadastrada depois do vencimento deste mês: começa a contar no mês que vem.
-      const created = b.created_at ? toISO(new Date(b.created_at)) : '';
-      return b.active && due < today && created <= due && !paymentOf(b, data.payments ?? [], today);
-    })
-    .map((b) => billItem(b, billDueDate(b, y, m), data));
+  const out: AgendaItem[] = [];
+  for (const b of data.bills ?? []) {
+    if (!b.active) continue;
+    // Cadastrada depois do vencimento de um mês: só começa a contar no mês seguinte.
+    const created = b.created_at ? toISO(new Date(b.created_at)) : '';
+    for (let k = 11; k >= 0; k--) {
+      const ref = new Date(+today.slice(0, 4), +today.slice(5, 7) - 1 - k, 1);
+      const due = billDueDate(b, ref.getFullYear(), ref.getMonth() + 1);
+      if (due < today && created <= due && !paymentOf(b, data.payments ?? [], due)) out.push(billItem(b, due, data));
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function overdueTasks(today: string, tasks: Task[]): Task[] {
@@ -103,4 +105,18 @@ export function monthCells(year: number, month: number): { date: string; inMonth
   const cells: { date: string; inMonth: boolean }[] = [];
   for (; d <= end; d = addDaysISO(d, 1)) cells.push({ date: d, inMonth: d >= first && d <= last });
   return cells;
+}
+
+// Próximos prazos (eventos marcados como prazo), do mais perto ao mais longe, com quantos dias faltam.
+export type Deadline = { id: string; title: string; date: string; days: number; list_id: string | null };
+export function upcomingDeadlines(today: string, data: AgendaData, maxDays = 366): Deadline[] {
+  const out: Deadline[] = [];
+  for (const e of data.events) {
+    if (!e.deadline) continue;
+    for (let k = 0; k <= maxDays; k++) {
+      const d = addDaysISO(today, k);
+      if (startsOn(e, d)) { out.push({ id: e.id, title: e.title, date: d, days: k, list_id: e.list_id }); break; }
+    }
+  }
+  return out.sort((a, b) => a.days - b.days);
 }

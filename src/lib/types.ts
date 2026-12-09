@@ -28,6 +28,7 @@ export type EventItem = {
   time: string | null;
   yearly: boolean;
   end_date?: string | null; // último dia de um evento de vários dias; null = um dia só
+  deadline?: boolean; // prazo importante: contagem regressiva no Início e avisos 30, 7 e 1 dia antes
   category: EventCategory;
   subject: string | null;
   remind_minutes: number | null;
@@ -51,7 +52,9 @@ export type RoutineException = { routine_id: string; original_date: string; new_
 
 export type InboxItem = { id: string; client_id: string; text: string; url: string | null; created_at: string };
 export type LinkItem = { id: string; list_id: string; title: string; url: string };
-export type Note = { id: string; list_id: string | null; title: string; body: string; created_at?: string };
+// Fichamento de leitura: dados da referência guardados junto da anotação.
+export type Ref = { authors?: string; year?: string; doi?: string; url?: string; use?: string };
+export type Note = { id: string; list_id: string | null; title: string; body: string; created_at?: string; ref?: Ref | null };
 export type Account = { id: string; service: string; url: string | null; login: string | null; note: string | null };
 
 // Fase 2: dinheiro e certificados. amount null = valor varia (perguntado ao pagar).

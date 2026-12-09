@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { computeReminders } from './reminders';
+import { computeReminders, SUMMARY_URL } from './reminders';
+
+const noSummary = <T extends { url: string }>(r: T[]) => r.filter((x) => x.url !== SUMMARY_URL);
 import type { AgendaData } from './types';
 
 const now = new Date(2026, 11, 8, 10, 0);
@@ -29,7 +31,7 @@ describe('computeReminders', () => {
     const r = computeReminders(now, 3, { ...data, events: [], routines: [], tasks: [
       { id: 't', list_id: null, title: 'Lixo', due_date: '2026-12-09', due_time: null, done_at: null, repeat: null, remind_minutes: 0 },
     ] });
-    expect(r).toEqual([{ fire_at: new Date(2026, 11, 9, 9, 0).toISOString(), title: 'Lixo', body: 'hoje', url: '/' }]);
+    expect(noSummary(r)).toEqual([{ fire_at: new Date(2026, 11, 9, 9, 0).toISOString(), title: 'Lixo', body: 'hoje', url: '/' }]);
   });
 
   it('conta não paga e renovação de assinatura avisam dias antes; revisão semanal no domingo 18:00', () => {
@@ -38,7 +40,7 @@ describe('computeReminders', () => {
         { id: 'agua', name: 'Água', due_day: 11, amount: 80, remind_days: 1, active: true }],
       payments: [{ bill_id: 'agua', month: '2026-12-01', amount: 80 }],
       subscriptions: [{ id: 'n', name: 'Netflix', amount: 39.9, yearly: false, start_date: '2026-01-14', active: true, remind_days: 1 }] });
-    expect(r.map((x) => [x.title, x.fire_at, x.url])).toEqual([
+    expect(noSummary(r).map((x) => [x.title, x.fire_at, x.url])).toEqual([
       ['Luz', new Date(2026, 11, 10, 9, 0).toISOString(), '/dinheiro'],
       ['Revisão semanal', new Date(2026, 11, 13, 18, 0).toISOString(), '/caixa'],
       ['Netflix', new Date(2026, 11, 13, 9, 0).toISOString(), '/dinheiro'],
@@ -51,5 +53,39 @@ describe('computeReminders', () => {
       { id: 'c', list_id: null, title: 'Congresso', date: '2026-12-10', end_date: '2026-12-12', time: null, yearly: false, category: 'geral', subject: null, remind_minutes: 1440 },
     ] });
     expect(r.filter((x) => x.title === 'Congresso').map((x) => x.fire_at)).toEqual([new Date(2026, 11, 9, 9, 0).toISOString()]);
+  });
+});
+
+describe('avisos de prazo', () => {
+  it('prazo avisa 30, 7 e 1 dia antes, às 9h, dizendo quanto falta', () => {
+    const qual = { id: 'q', list_id: null, title: 'Qualificação', date: '2027-01-08', time: null, yearly: false, category: 'escola' as const, subject: null, remind_minutes: null, deadline: true };
+    const r = computeReminders(new Date(2026, 11, 1, 10, 0), 60, { tasks: [], exceptions: [], routines: [], events: [qual] })
+      .filter((x) => x.title === 'Qualificação');
+    expect(r.map((x) => [new Date(x.fire_at).toLocaleDateString('pt-BR'), x.body])).toEqual([
+      ['09/12/2026', 'faltam 30 dias · 08/01'], ['01/01/2027', 'faltam 7 dias · 08/01'], ['07/01/2027', 'falta 1 dia · amanhã'],
+    ]);
+  });
+});
+
+describe('resumo do dia', () => {
+  const base: AgendaData = {
+    tasks: [
+      { id: 't1', list_id: null, title: 'Enviar relatório', due_date: '2026-12-10', due_time: null, done_at: null, repeat: null, remind_minutes: null },
+      { id: 't2', list_id: null, title: 'Ler cap. 3', due_date: null, due_time: null, done_at: null, repeat: null, remind_minutes: null, status: 'doing' },
+    ],
+    exceptions: [], routines: [],
+    events: [{ id: 'e', list_id: null, title: 'Reunião', date: '2026-12-10', time: '14:00', yearly: false, category: 'geral', subject: null, remind_minutes: null }],
+  };
+  const resumos = (now: Date, data: AgendaData) => computeReminders(now, 3, data).filter((r) => r.url === SUMMARY_URL);
+
+  it('chega às 7h com o que tem no dia e o que está em andamento', () => {
+    const [r] = resumos(new Date(2026, 11, 10, 6, 0), base);
+    expect(new Date(r.fire_at).getHours()).toBe(7);
+    expect(r.title).toBe('Hoje: 2 compromissos');
+    expect(r.body).toBe('14:00 Reunião · Enviar relatório · 1 em andamento');
+  });
+
+  it('dia sem nada e sem tarefa em andamento não manda resumo', () => {
+    expect(resumos(new Date(2026, 11, 11, 6, 0), { ...base, tasks: [], events: [] })).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ItemRow } from '@/components/ItemRow';
 import { TaskForm } from '@/components/TaskForm';
-import { buildDays, overdueBills, overdueTasks } from '@/lib/agenda';
+import { buildDays, overdueBills, overdueTasks, upcomingDeadlines } from '@/lib/agenda';
 import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
 import { longDate, shortDate, todayISO } from '@/lib/dates';
 import { holidayOn } from '@/lib/holidays';
@@ -118,6 +118,7 @@ export default function Home() {
   const overdue = today && data ? overdueTasks(today, data.tasks) : [];
   const lateBills = today && data ? overdueBills(today, data) : [];
   const days = today && data ? buildDays(today, 3, data) : [];
+  const deadlines = today && data ? upcomingDeadlines(today, data).slice(0, 4) : [];
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -169,6 +170,22 @@ export default function Home() {
             subtitle: shortDate(t.due_date!), date: t.due_date!,
           }))}
           {lateBills.map((b) => row({ ...b, subtitle: `venceu ${shortDate(b.date)} · ${b.subtitle}` }))}
+        </section>
+      )}
+
+      {deadlines.length > 0 && (
+        <section style={{ marginTop: 20 }}>
+          <h2 className="section-label">Prazos</h2>
+          <div className="countdowns">
+            {deadlines.map((d) => (
+              <Link key={d.id} href={`/agenda?date=${d.date}`} className={`countdown${d.days <= 7 ? ' soon' : ''}`}>
+                <span className="cd-num">{d.days === 0 ? 'hoje' : d.days}</span>
+                <span className="cd-unit">{d.days === 0 ? '' : d.days === 1 ? 'dia' : 'dias'}</span>
+                <span className="cd-title">{d.title}</span>
+                <span className="cd-date">{longDate(d.date)}</span>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 

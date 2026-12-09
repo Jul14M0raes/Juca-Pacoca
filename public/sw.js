@@ -1,6 +1,6 @@
 // Service worker do Juca: guarda o app para abrir sem internet, mostra os avisos
 // e abre o app no lugar certo ao tocar.
-const CACHE = 'juca-v5';
+const CACHE = 'juca-v6';
 
 // Na instalação, guarda as telas de entrada e os arquivos do build que elas usam:
 // a primeira visita carrega antes do service worker existir, então nada dela ficou em cache.
@@ -64,7 +64,12 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   const { title, body, url } = event.data ? event.data.json() : { title: 'Juca Paçoca', body: '', url: '/' };
-  event.waitUntil(self.registration.showNotification(title, { body, data: { url }, icon: '/icon-192.png', badge: '/icon-192.png' }));
+  // Resumo do dia: fica fixo até ser tocado ou dispensado, e o de hoje substitui o de ontem.
+  const summary = url === '/?resumo=1';
+  event.waitUntil(self.registration.showNotification(title, {
+    body, data: { url }, icon: '/icon-192.png', badge: '/icon-192.png',
+    ...(summary ? { tag: 'resumo-do-dia', renotify: true, requireInteraction: true } : {}),
+  }));
 });
 
 self.addEventListener('notificationclick', (event) => {

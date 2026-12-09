@@ -61,7 +61,7 @@ export async function loadAgendaData(): Promise<AgendaData> {
   try {
     const [tasks, events, routines, exceptions, bills, subscriptions, payments] = await Promise.all([
       supabase.from('tasks').select('id, list_id, title, due_date, due_time, done_at, repeat, remind_minutes, status').is('done_at', null),
-      supabase.from('events').select('id, list_id, title, date, end_date, time, yearly, category, subject, remind_minutes'),
+      supabase.from('events').select('id, list_id, title, date, end_date, time, yearly, category, subject, remind_minutes, deadline'),
       supabase.from('routines').select('id, list_id, title, weekdays, time, start_date, end_kind, end_date, session_count, remind_minutes'),
       supabase.from('routine_exceptions').select('routine_id, original_date, new_date'),
       supabase.from('bills').select(BILL).order('due_day'),
@@ -105,10 +105,10 @@ export async function listLinks(listId: string): Promise<LinkItem[]> {
 }
 // Todas as anotações, das mais novas para as mais antigas (tela Anotações).
 export async function listAllNotes(): Promise<Note[]> {
-  return check(await supabase.from('notes').select('id, list_id, title, body, created_at').order('created_at', { ascending: false })) ?? [];
+  return check(await supabase.from('notes').select('id, list_id, title, body, created_at, ref').order('created_at', { ascending: false })) ?? [];
 }
 export async function listNotes(listId: string): Promise<Note[]> {
-  return check(await supabase.from('notes').select('id, list_id, title, body').eq('list_id', listId).order('created_at')) ?? [];
+  return check(await supabase.from('notes').select('id, list_id, title, body, ref').eq('list_id', listId).order('created_at')) ?? [];
 }
 export async function renameList(id: string, name: string): Promise<void> {
   check(await supabase.from('lists').update({ name }).eq('id', id));

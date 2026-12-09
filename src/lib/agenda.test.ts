@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDays, eventOccursOn, itemsOn, monthCells, overdueBills, overdueTasks } from './agenda';
+import { buildDays, eventOccursOn, itemsOn, monthCells, overdueBills, overdueTasks, upcomingDeadlines } from './agenda';
 import { todayISO } from './dates';
 import type { Bill, EventItem, Routine, Subscription, Task } from './types';
 
@@ -50,13 +50,26 @@ describe('agenda', () => {
   });
 
   it('conta do mês vencida e não paga fica atrasada', () => {
-    const luz: Bill = { id: 'luz', name: 'Luz', due_day: 5, amount: 100, remind_days: null, active: true };
+    const luz: Bill = { id: 'luz', name: 'Luz', due_day: 5, amount: 100, remind_days: null, active: true, created_at: new Date(2026, 11, 1).toISOString() };
     const data = { tasks: [], events: [], routines: [], exceptions: [], bills: [luz], payments: [] };
     expect(overdueBills('2026-12-08', data).map((i) => [i.id, i.date])).toEqual([['luz', '2026-12-05']]);
     expect(overdueBills('2026-12-04', data)).toEqual([]);
     // Cadastrada no dia 8 com vencimento no dia 5: este mês já passou, não está atrasada.
     expect(overdueBills('2026-12-08', { ...data, bills: [{ ...luz, created_at: new Date(2026, 11, 8, 10).toISOString() }] })).toEqual([]);
     expect(overdueBills('2026-12-08', { ...data, payments: [{ bill_id: 'luz', month: '2026-12-01', amount: 100 }] })).toEqual([]);
+  });
+
+  it('conta não paga de meses anteriores continua atrasada até ser paga', () => {
+    const luz: Bill = { id: 'luz', name: 'Luz', due_day: 5, amount: 100, remind_days: null, active: true, created_at: new Date(2026, 8, 1).toISOString() };
+    const data = { tasks: [], events: [], routines: [], exceptions: [], bills: [luz], payments: [
+      { bill_id: 'luz', month: '2026-09-01', amount: 100 }, { bill_id: 'luz', month: '2026-11-01', amount: 100 },
+    ] };
+    // Setembro e novembro pagos; outubro e dezembro não. Mais antiga primeiro.
+    expect(overdueBills('2026-12-08', data).map((i) => i.date)).toEqual(['2026-10-05', '2026-12-05']);
+    // Conta desativada não cobra nada.
+    expect(overdueBills('2026-12-08', { ...data, bills: [{ ...luz, active: false }] })).toEqual([]);
+    // Sem data de cadastro: olha no máximo 12 meses para trás.
+    expect(overdueBills('2026-12-08', { ...data, bills: [{ ...luz, created_at: undefined }], payments: [] })).toHaveLength(12);
   });
 
   it('feriado nacional aparece primeiro no dia, inclusive no Início', () => {
@@ -79,5 +92,22 @@ describe('agenda', () => {
     const ferias = { ...cong, date: '2026-12-30', end_date: '2027-01-02', yearly: true, time: null };
     expect(eventOccursOn(ferias, '2028-01-01')).toBe(true);
     expect(eventOccursOn(ferias, '2028-01-03')).toBe(false);
+  });
+});
+
+describe('prazos', () => {
+  const qual = { id: 'q', list_id: null, title: 'Qualificação', date: '2027-01-08', time: null, yearly: false, category: 'escola', subject: null, remind_minutes: null, deadline: true } as EventItem;
+  it('mostra os próximos prazos com quantos dias faltam, o mais perto primeiro', () => {
+    const artigo = { ...qual, id: 'a', title: 'Artigo', date: '2026-12-20' };
+    const passado = { ...qual, id: 'p', title: 'Velho', date: '2026-11-01' };
+    const comum = { ...qual, id: 'c', title: 'Comum', deadline: false };
+    const data = { tasks: [], events: [qual, artigo, passado, comum], routines: [], exceptions: [] };
+    expect(upcomingDeadlines('2026-12-09', data).map((d) => [d.title, d.date, d.days])).toEqual([
+      ['Artigo', '2026-12-20', 11], ['Qualificação', '2027-01-08', 30],
+    ]);
+  });
+  it('prazo de hoje ainda aparece, com 0 dias', () => {
+    const data = { tasks: [], events: [qual], routines: [], exceptions: [] };
+    expect(upcomingDeadlines('2027-01-08', data)[0].days).toBe(0);
   });
 });

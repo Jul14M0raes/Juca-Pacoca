@@ -8,6 +8,7 @@ import type { List, Note } from '@/lib/types';
 
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const NONE = 'sem-lista';
+const READS = 'leituras';
 
 // Todas as anotações num lugar só: filtro por lista, busca e edição na hora.
 export default function Anotacoes() {
@@ -37,14 +38,14 @@ export default function Anotacoes() {
   const byId = Object.fromEntries(lists.map((l) => [l.id, l]));
   const term = norm(q.trim());
   const shown = (notes ?? []).filter((n) =>
-    (filter === 'todas' || (filter === NONE ? !n.list_id : n.list_id === filter)) &&
-    (!term || norm(`${n.title} ${n.body}`).includes(term)));
+    (filter === 'todas' || (filter === READS ? !!n.ref : filter === NONE ? !n.list_id : n.list_id === filter)) &&
+    (!term || norm(`${n.title} ${n.body} ${Object.values(n.ref ?? {}).join(' ')}`).includes(term)));
 
-  async function create() {
-    const list_id = filter === 'todas' || filter === NONE ? null : filter;
+  async function create(reading = false) {
+    const list_id = filter === 'todas' || filter === NONE || filter === READS ? null : filter;
     setError('');
     try {
-      const n = await saveNote({ list_id, title: 'Nova anotação', body: '' });
+      const n = await saveNote({ list_id, title: reading ? 'Novo fichamento' : 'Nova anotação', body: '', ref: reading ? {} : null });
       await load();
       setOpen(n.id);
     } catch {
@@ -56,7 +57,10 @@ export default function Anotacoes() {
     <>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1>Anotações</h1>
-        <button type="button" className="btn btn-primary" onClick={create}>+ Nova</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn" onClick={() => create(true)}>+ Fichamento</button>
+          <button type="button" className="btn btn-primary" onClick={() => create()}>+ Nova</button>
+        </div>
       </div>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
 
@@ -64,6 +68,7 @@ export default function Anotacoes() {
       <input id="busca-notas" className="input" type="search" placeholder="Procurar nas anotações…" value={q} onChange={(e) => setQ(e.target.value)} />
       <Pills<string> label="Lista" value={filter} onChange={setFilter} options={[
         { value: 'todas', label: 'Todas' },
+        { value: READS, label: 'Leituras' },
         ...lists.map((l) => ({ value: l.id, label: <><span className="dot" style={{ '--c': listColor(l) } as React.CSSProperties} aria-hidden="true" />{l.name}</> })),
         { value: NONE, label: 'Sem lista' },
       ]} />
@@ -93,8 +98,10 @@ export default function Anotacoes() {
           }
           return (
             <button key={n.id} type="button" className="note-tile" onClick={() => setOpen(n.id)} aria-label={`Abrir ${n.title}`}>
+              {n.ref && <span className="note-kind">Leitura{n.ref.year ? ` · ${n.ref.year}` : ''}</span>}
               <strong>{n.title}</strong>
-              {n.body && <span className="note-body">{n.body}</span>}
+              {n.ref?.authors && <span className="muted">{n.ref.authors}</span>}
+              {(n.ref?.use || n.body) && <span className="note-body">{n.ref?.use || n.body}</span>}
               <span className="note-foot">
                 {list && <span className="tag list" style={{ '--c': listColor(list) } as React.CSSProperties}>{list.name}</span>}
                 {n.created_at && <span className="muted">{new Date(n.created_at).toLocaleDateString('pt-BR')}</span>}
