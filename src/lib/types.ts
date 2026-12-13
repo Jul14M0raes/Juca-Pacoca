@@ -4,7 +4,7 @@ export type Repeat =
   | { kind: 'monthly'; day: number } // 1..31, ancorado nesse dia
   | { kind: 'every'; days: number }; // a cada N dias
 
-export type List = { id: string; name: string; color?: string | null; cover_path?: string | null }; // color: nome da paleta em board.ts; cover_path: foto no bucket anexos
+export type List = { id: string; name: string; color?: string | null; cover_path?: string | null; about?: string | null }; // color: nome da paleta em board.ts; cover_path: foto no bucket anexos; about preenchido = é projeto
 
 export type ChecklistItem = { text: string; done: boolean };
 export type Task = {
@@ -97,3 +97,25 @@ export type AgendaData = {
   // Fase 2 (opcionais: o cache salvo antes dela não tem esses campos).
   bills?: Bill[]; subscriptions?: Subscription[]; payments?: BillPayment[];
 };
+
+// Vitrine de oportunidades (editais, competições, prêmios) que o Claude preenche pelo conector.
+export type Region = 'ro' | 'norte' | 'brasil' | 'fora';
+export type Opportunity = {
+  id: string;
+  list_id: string | null; // projeto que combina
+  title: string;
+  kind: 'edital' | 'competicao' | 'premio' | 'outro';
+  org: string | null;
+  region: Region;
+  url: string;
+  deadline: string | null; // null = prazo não confirmado na página oficial
+  value: string | null;
+  requirements: string[];
+  why: string;
+  status: 'nova' | 'interesse' | 'descartada';
+  discard_reason: string | null;
+  checked_on: string;
+  task_id: string | null;
+  created_at: string;
+};
+export type Profile = { about: string; interests: string; region_order: string; avoid: string; last_search_at: string | null; last_search_new: number | null };
