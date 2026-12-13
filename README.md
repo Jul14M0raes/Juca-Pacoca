@@ -35,7 +35,7 @@ push ficam bloqueados para tokens do conector (migração `..._conector_mcp.sql`
 
 Ferramentas: `agenda`, `buscar`, `listas`, `ver_lista`, `anotacoes`, `caixa_de_entrada`, `dinheiro`, `gastos`,
 `capturar`, `criar_lista`, `criar_tarefa`, `atualizar_tarefa`, `mover_tarefa`, `criar_evento`, `criar_anotacao`,
-`acrescentar_na_anotacao`, `registrar_gasto`, `marcar_conta_paga`.
+`acrescentar_na_anotacao`, `registrar_gasto`, `marcar_conta_paga`, e as quatro da vitrine (abaixo).
 
 Configurar uma vez:
 
@@ -53,3 +53,17 @@ Notas:
 - Depois de gravar algo com data, o servidor refaz os avisos dos próximos 60 dias, como o app faz no aparelho.
   Gasto e "Paguei" mexem no "hoje tenho" pelo mesmo `adjust_balance`.
 - Testar local: `npx @modelcontextprotocol/inspector` apontando para `http://localhost:3000/mcp`.
+
+### Busca semanal de oportunidades (aba Projetos)
+
+O Claude preenche a vitrine de editais, competições e prêmios com quatro ferramentas: `perfil_e_projetos`,
+`oportunidades`, `adicionar_oportunidade` e `registrar_busca`. Elas estão no `/mcp` e também **sozinhas** em
+`/mcp/busca`, para a busca, que lê páginas da internet sem você olhando, não alcançar dinheiro nem tarefas.
+
+1. `npx supabase db push --remote` (migração `..._projetos.sql`: perfil, oportunidades e o resumo das listas).
+   Aplique **antes** de publicar o app: as telas já pedem a coluna `lists.about`.
+2. No Claude, adicione outro conector personalizado, "Juca Busca", com a URL `https://<endereço do Juca>/mcp/busca`
+   (mesmo login).
+3. No app, preencha **Projetos > Perfil** e toque em **Copiar pedido de busca**.
+4. No Claude, crie uma tarefa agendada semanal com esse pedido, liberando **só** o conector Juca Busca e a
+   pesquisa na web (o conector Juca Paçoca completo fica desligado nela).

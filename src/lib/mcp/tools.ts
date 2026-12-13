@@ -3,13 +3,15 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { splitCapture } from '../capture';
-import { hhmm, todayISO } from '../dates';
+import { hhmm } from '../dates';
 import { CATEGORIES, categoryLabel, guessCategory, type CustomCategory } from '../expenses';
 import { monthKey } from '../money';
 import { matchSubscription, type MoneyData } from '../projection';
 import type { Bill, EventItem, Expense, Income, IncomeReceipt, Note, Subscription, Task } from '../types';
-import { userClient, type Db } from './client';
+import type { Db } from './client';
 import { adjustBalance, BILL, check, EVENT, loadAgenda, moveTask, payBill, SUB, syncReminders, TASK } from './data';
+import { registerSearchTools } from './search-tools';
+import { READ, run, WRITE } from './shared';
 import { setServerTimeZone } from './tz';
 import { agendaView, boardView, moneyView, taskView } from './views';
 
@@ -27,36 +29,13 @@ const repeat = z.discriminatedUnion('kind', [
 ]);
 const checklist = z.array(z.object({ text: z.string().min(1), done: z.boolean().default(false) }));
 
-const READ = { readOnlyHint: true, openWorldHint: false } as const;
-const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
-
-const ok = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }] });
-const fail = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true });
-
-type Ctx = { http?: { authInfo?: { token?: string } } };
-// Token já conferido pelo withMcpAuth na rota; sem ele, nenhuma ferramenta roda.
-function dbOf(ctx: Ctx): Db {
-  const token = ctx.http?.authInfo?.token;
-  if (!token) throw new Error('Sem login.');
-  return userClient(token);
-}
-
-// Erros viram resposta de ferramenta (o Claude lê e explica), em vez de derrubar a requisição.
-function run<A>(fn: (db: Db, args: A, today: string) => Promise<unknown>) {
-  return async (args: A, ctx: Ctx) => {
-    try {
-      return ok(await fn(dbOf(ctx), args, todayISO()));
-    } catch (e) {
-      return fail(e instanceof Error ? e.message : 'Não deu certo.');
-    }
-  };
-}
-
 async function categories(db: Db): Promise<CustomCategory[]> {
   return (check(await db.from('expense_categories').select('id, name, keywords').order('name')) ?? []) as CustomCategory[];
 }
 
 export function registerTools(server: McpServer): void {
+  registerSearchTools(server); // vitrine de oportunidades (também sozinhas em /mcp/busca)
+
   // ---------- Leitura ----------
 
   server.registerTool('agenda', {
