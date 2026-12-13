@@ -15,7 +15,7 @@ const ITEMS = [
   { href: '/agenda', label: 'Agenda', icon: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4' },
   { href: '/anotacoes', label: 'Anotações', icon: 'M6 3h9l4 4v14H6zM9.5 10h6M9.5 14h6M9.5 18h3.5' },
   { href: '/dinheiro', label: 'Dinheiro', icon: 'M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6' },
-  { href: '/buscar', label: 'Buscar', icon: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-5-5' },
+  { href: '/projetos', label: 'Projetos', icon: 'M12 3l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.4-4.2 6-.9z' },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {

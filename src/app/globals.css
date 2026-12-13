@@ -317,3 +317,17 @@ textarea.input { padding: 12px 14px; min-height: 120px; resize: vertical; }
 .sheet-btn { width: 100%; min-height: 52px; font-size: 16px; }
 .sheet-btn.danger { color: var(--danger); }
 @media (min-width: 768px) { .sheet { margin: auto; border-radius: 16px; } }
+
+/* Projetos: vitrine de oportunidades (lista e detalhe lado a lado no tablet/computador) */
+.vitrine { display: grid; gap: 20px; }
+.vitrine > .opp-list, .vitrine > .opp-detail { display: grid; gap: 10px; align-content: start; }
+@container (min-width: 900px) { .vitrine.open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+@container (max-width: 899px) { .vitrine.open > .opp-list { display: none; } }
+.opp { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }
+.opp:hover, .opp[aria-current="true"] { border-color: var(--border-strong); }
+.opp-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 8px; font-size: 14px; }
+.opp-meta > span { display: flex; align-items: center; gap: 6px; }
+.opp-meta svg { flex: none; color: var(--text-2); }
+.urgent { color: var(--danger); font-weight: 600; }
+.tag.new { background: var(--accent-soft); color: var(--accent); }
+.box { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }

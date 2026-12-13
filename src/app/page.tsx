@@ -134,7 +134,14 @@ export default function Home() {
     <>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <p className="muted" style={{ margin: 0 }}>{today ? longDate(today) : ' '}</p>
-        <ThemeToggle className="only-sm" />
+        <div className="row" style={{ gap: 4 }}>
+          <Link href="/buscar" className="theme-btn" aria-label="Buscar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-5-5" />
+            </svg>
+          </Link>
+          <ThemeToggle className="only-sm" />
+        </div>
       </div>
       <form className="row" onSubmit={add} style={{ gap: 8, margin: '12px 0' }}>
         <label htmlFor="anotar" className="sr-only">Anotar</label>
