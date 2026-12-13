@@ -3,8 +3,9 @@ import { type Column, movePatch } from './board';
 import { hhmm } from './dates';
 import { monthKey } from './money';
 import type { CustomCategory } from './expenses';
+import { interestTask } from './opportunities';
 import { computeReminders } from './reminders';
-import type { Account, AgendaData, Bill, Certificate, EventItem, Expense, Income, IncomeReceipt, InboxItem, LinkItem, List, Note, Routine, RoutineException, Subscription, Task } from './types';
+import type { Account, AgendaData, Bill, Certificate, EventItem, Expense, Income, IncomeReceipt, InboxItem, LinkItem, List, Note, Opportunity, Profile, Routine, RoutineException, Subscription, Task } from './types';
 import { supabase } from './supabase';
 
 // Funções finas de leitura e escrita no Supabase. Lógica de datas fica em agenda/routine/recurrence.
@@ -38,9 +39,32 @@ export async function listInbox(): Promise<InboxItem[]> {
 export const deleteInbox = (id: string) => remove('inbox', id);
 
 export async function listLists(): Promise<List[]> {
-  return check(await supabase.from('lists').select('id, name, color, cover_path').order('name')) ?? [];
+  return check(await supabase.from('lists').select('id, name, color, cover_path, about').order('name')) ?? [];
 }
 export const saveList = (l: Partial<List>) => save<List>('lists', l);
+
+// Projetos e vitrine de oportunidades.
+export async function setListAbout(id: string, about: string | null): Promise<void> {
+  check(await supabase.from('lists').update({ about: about?.trim() || null }).eq('id', id));
+}
+export async function listOpportunities(): Promise<Opportunity[]> {
+  return check(await supabase.from('opportunities').select('*').neq('status', 'descartada').order('deadline', { nullsFirst: false })) ?? [];
+}
+// Tocar de novo não cria outra tarefa: com task_id, nada a fazer.
+export async function markInterest(o: Opportunity, today: string): Promise<void> {
+  if (o.task_id) return;
+  const t = await saveTask(interestTask(o, today));
+  check(await supabase.from('opportunities').update({ status: 'interesse', task_id: t.id }).eq('id', o.id));
+}
+export async function discardOpportunity(id: string, reason: string): Promise<void> {
+  check(await supabase.from('opportunities').update({ status: 'descartada', discard_reason: reason.trim() || null }).eq('id', id));
+}
+export async function getProfile(): Promise<Profile | null> {
+  return check(await supabase.from('profile').select('about, interests, region_order, avoid, last_search_at, last_search_new').maybeSingle());
+}
+export async function saveProfile(p: Partial<Profile>): Promise<void> {
+  check(await supabase.from('profile').upsert(p));
+}
 export const saveTask = (t: Partial<Task>) => changed(save<Task>('tasks', t));
 export const saveEvent = (e: Partial<EventItem>) => changed(save<EventItem>('events', e));
 export const saveRoutine = (r: Partial<Routine>) => changed(save<Routine>('routines', r));
