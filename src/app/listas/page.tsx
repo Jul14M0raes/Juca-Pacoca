@@ -44,7 +44,7 @@ export default function Listas() {
 
   return (
     <>
-      <h1>Listas</h1>
+      <div><p className="eyebrow">projetos e áreas</p><h1>Listas</h1></div>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       <div className="tiles" style={{ margin: '12px 0' }}>
         {lists?.map((l) => {
@@ -77,12 +77,6 @@ export default function Listas() {
           </div>
         </>
       )}
-
-      <h2 className="section-label">Guardados</h2>
-      <div style={{ display: 'grid', gap: 8 }}>
-        <Link href="/contas" className="card" style={{ display: 'block' }}>Minhas contas</Link>
-        <Link href="/certificados" className="card" style={{ display: 'block' }}>Certificados</Link>
-      </div>
     </>
   );
 }

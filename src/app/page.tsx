@@ -4,18 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { ItemRow } from '@/components/ItemRow';
 import { TaskForm } from '@/components/TaskForm';
 import { buildDays, overdueBills, overdueTasks, upcomingDeadlines } from '@/lib/agenda';
-import { enqueueCapture, flushCaptures, pendingCaptures } from '@/lib/capture';
+import { flushCaptures, pendingCaptures } from '@/lib/capture';
 import { longDate, shortDate, todayISO } from '@/lib/dates';
 import { holidayOn } from '@/lib/holidays';
 import { completeTask, countInbox, deleteTask, listLists, loadAgendaData, payBill, saveTask, sendCapture } from '@/lib/db';
 import { askAmount, isPaid } from '@/lib/money';
 import { enablePush, pushSupported } from '@/lib/push';
 import type { AgendaData, AgendaItem, List, Task } from '@/lib/types';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { Icon } from '@/components/Icon';
 
 export default function Home() {
   const [today, setToday] = useState<string | null>(null);
-  const [text, setText] = useState('');
   const [inboxCount, setInboxCount] = useState(0);
   const [data, setData] = useState<AgendaData | null>(null);
   const [lists, setLists] = useState<Record<string, List>>({});
@@ -121,33 +120,15 @@ export default function Home() {
   const days = today && data ? buildDays(today, 3, data) : [];
   const deadlines = today && data ? upcomingDeadlines(today, data).slice(0, 4) : [];
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    await enqueueCapture(text);
-    setText('');
-    await refreshCount();
-    sync();
-  }
-
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <p className="muted" style={{ margin: 0 }}>{today ? longDate(today) : ' '}</p>
-        <div className="row" style={{ gap: 4 }}>
-          <Link href="/buscar" className="theme-btn" aria-label="Buscar">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-5-5" />
-            </svg>
-          </Link>
-          <ThemeToggle className="only-sm" />
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'start' }}>
+        <div>
+          <p className="eyebrow">{today ? longDate(today) : ' '}</p>
+          <h1>Início</h1>
         </div>
+        <Link href="/buscar" className="btn row" aria-label="Buscar"><Icon name="search" size={20} /></Link>
       </div>
-      <form className="row" onSubmit={add} style={{ gap: 8, margin: '12px 0' }}>
-        <label htmlFor="anotar" className="sr-only">Anotar</label>
-        <input id="anotar" className="input" placeholder="Anotar…" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
-        <button className="btn btn-primary" aria-label="Adicionar">+</button>
-      </form>
       <Link href="/caixa" className="card row" style={{ justifyContent: 'space-between' }}>
         <span>Sem lista ainda</span>
         <span className="tag">{inboxCount}</span>

@@ -1,4 +1,5 @@
 'use client';
+import { ArquivosHead } from '@/components/ArquivosHead';
 import { useCallback, useEffect, useState } from 'react';
 import { deleteAccount, listAccounts, saveAccount } from '@/lib/db';
 import type { Account } from '@/lib/types';
@@ -19,7 +20,7 @@ export default function Contas() {
 
   return (
     <>
-      <h1>Minhas contas</h1>
+      <ArquivosHead on="/contas" />
       <p className="card" style={{ margin: '12px 0' }}>
         <strong>Sem senhas aqui.</strong> Elas ficam no gerenciador de senhas do Google ou no Bitwarden.
       </p>

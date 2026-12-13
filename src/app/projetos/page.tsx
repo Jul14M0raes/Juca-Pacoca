@@ -48,7 +48,7 @@ function Projetos() {
 
   return (
     <>
-      <h1>Projetos</h1>
+      <div><p className="eyebrow">vitrine de editais</p><h1>Projetos</h1></div>
       <div className="pills" role="tablist" aria-label="Seções de Projetos">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'pill on' : 'pill'}

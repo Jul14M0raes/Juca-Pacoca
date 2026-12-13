@@ -1,5 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { ArquivosHead } from '@/components/ArquivosHead';
 import { NoteCard } from '@/components/NoteCard';
 import { Pills } from '@/components/Pills';
 import { listColor } from '@/lib/board';
@@ -11,7 +13,11 @@ const NONE = 'sem-lista';
 const READS = 'leituras';
 
 // Todas as anotações num lugar só: filtro por lista, busca e edição na hora.
-export default function Anotacoes() {
+export default function AnotacoesPage() {
+  return <Suspense><Anotacoes /></Suspense>;
+}
+
+function Anotacoes() {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [lists, setLists] = useState<List[]>([]);
   const [filter, setFilter] = useState<string>('todas');
@@ -29,6 +35,15 @@ export default function Anotacoes() {
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega do Supabase ao abrir
   useEffect(() => { load(); }, [load]);
+
+  // Vindo do botão +: abre a anotação recém-criada.
+  const abrir = useSearchParams().get('abrir');
+  useEffect(() => {
+    if (!abrir) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o pedido vem do endereço
+    setOpen(abrir); setFilter('todas'); setQ('');
+    load();
+  }, [abrir, load]);
 
   const run = async (fn: () => Promise<unknown>) => {
     setError('');
@@ -55,8 +70,8 @@ export default function Anotacoes() {
 
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>Anotações</h1>
+      <ArquivosHead on="/anotacoes" />
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="btn" onClick={() => create(true)}>+ Fichamento</button>
           <button type="button" className="btn btn-primary" onClick={() => create()}>+ Nova</button>

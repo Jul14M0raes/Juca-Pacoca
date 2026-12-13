@@ -81,7 +81,7 @@ function Agenda() {
   return (
     <>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>Agenda</h1>
+        <div><p className="eyebrow">dias e prazos</p><h1>Agenda</h1></div>
         <div className="row">
           <button type="button" className="btn" onClick={() => { setSession(null); setEditing({ date: selected }); }}>+ Evento</button>
           <Link className="btn row" href="/rotinas/nova">+ Rotina</Link>

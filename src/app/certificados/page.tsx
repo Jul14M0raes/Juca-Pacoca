@@ -1,4 +1,5 @@
 'use client';
+import { ArquivosHead } from '@/components/ArquivosHead';
 import { useCallback, useEffect, useState } from 'react';
 import { Pills } from '@/components/Pills';
 import { fromISO, todayISO } from '@/lib/dates';
@@ -43,7 +44,7 @@ export default function Certificados() {
 
   return (
     <>
-      <h1>Certificados</h1>
+      <ArquivosHead on="/certificados" />
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       {years.length > 1 && (
         <Pills<string> label="Ano" value={filter} onChange={setFilter}

@@ -1,5 +1,6 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { get, set } from 'idb-keyval';
 import { Pills } from '@/components/Pills';
 import { StatementImport } from '@/components/StatementImport';
@@ -24,7 +25,11 @@ const REMIND = [
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const signed = (n: number) => `${n < 0 ? '−' : '+'} ${brl(Math.abs(n))}`;
 
-export default function Dinheiro() {
+export default function DinheiroPage() {
+  return <Suspense><Dinheiro /></Suspense>;
+}
+
+function Dinheiro() {
   // A data vem do aparelho, nunca do build (a página é pré-renderizada).
   const [today, setToday] = useState<string | null>(null);
   const [money, setMoney] = useState<MoneyData | null>(null);
@@ -88,6 +93,17 @@ export default function Dinheiro() {
     try { await fn(); setBill(null); setSub(null); setIncome(null); setEditingBalance(false); setEditingExpense(null); setCatEdit(null); await load(); }
     catch { setError('Não salvou. Confira a conexão e tente de novo.'); }
   };
+
+  // Vindo do botão +: volta para "Mês" e põe o cursor no campo de gasto.
+  const gasto = useSearchParams().get('gasto');
+  const loaded = !!(today && money);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o pedido vem do endereço
+    if (gasto) setTab('mes');
+  }, [gasto]);
+  useEffect(() => {
+    if (gasto && loaded && tab === 'mes') document.getElementById('gastei')?.focus();
+  }, [gasto, loaded, tab]);
 
   if (!today || !money) return <><h1>Dinheiro</h1>{error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}</>;
   const start = balance?.amount ?? 0;
@@ -190,7 +206,7 @@ export default function Dinheiro() {
 
   return (
     <>
-      <h1>Dinheiro</h1>
+      <div><p className="eyebrow">saldo e contas</p><h1>Dinheiro</h1></div>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       {offlineSince && <p className="muted" role="status">Sem internet: mostrando os números de {new Date(offlineSince).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Os gastos que você anotar sobem quando a conexão voltar.</p>}
 

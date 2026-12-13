@@ -18,7 +18,7 @@ export function applyTheme(t: Theme) {
   else document.documentElement.dataset.theme = t;
   // Barra do sistema na cor do fundo
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111416' : '#f3f4f1');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111821' : '#f5f7fa');
 }
 
 export function ThemeToggle({ className = '' }: { className?: string }) {
