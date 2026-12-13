@@ -25,3 +25,31 @@ npm test        # testes das regras de datas
 - `npx supabase db push --remote` também cria as tabelas da fase 2 e o bucket privado `certificados`.
 - **Compartilhar do Android:** só aparece na lista de apps depois que o Juca estiver publicado (HTTPS, ex.: Vercel) e instalado na tela inicial.
 - **Revisão semanal:** aviso todo domingo às 18:00 para esvaziar "Sem lista ainda".
+
+## Conector do Claude (MCP)
+
+O app serve um servidor MCP em `/mcp`. O Claude lê e atualiza listas, tarefas, agenda, anotações e dinheiro
+agindo como você: o login é o do próprio Juca, pelo servidor OAuth 2.1 do Supabase Auth, e o RLS "dona" vale
+para tudo. O servidor não guarda chave de serviço. Nada apaga dados, e o inventário de contas e os endereços de
+push ficam bloqueados para tokens do conector (migração `..._conector_mcp.sql`).
+
+Ferramentas: `agenda`, `buscar`, `listas`, `ver_lista`, `anotacoes`, `caixa_de_entrada`, `dinheiro`, `gastos`,
+`capturar`, `criar_lista`, `criar_tarefa`, `atualizar_tarefa`, `mover_tarefa`, `criar_evento`, `criar_anotacao`,
+`acrescentar_na_anotacao`, `registrar_gasto`, `marcar_conta_paga`.
+
+Configurar uma vez:
+
+1. No painel do Supabase, **Authentication > OAuth Server**: ligue o servidor OAuth, ponha `/oauth/consent` como
+   caminho de autorização (o Site URL tem que ser o endereço publicado do Juca) e ligue o registro dinâmico de clientes.
+2. Opcional, recomendado: chaves de assinatura assimétricas (**Settings > JWT Keys**), para o `/mcp` conferir o token
+   sem chamar o Auth a cada requisição.
+3. `npx supabase db push --remote` (aplica a política "fora do conector").
+4. Publique o app. No Claude: **Configurações > Conectores > Adicionar conector personalizado**, com a URL
+   `https://<endereço do Juca>/mcp`. Entre com usuário e senha do Juca e aprove na tela "Conectar ao Juca Paçoca?".
+
+Notas:
+
+- As regras de datas usam a hora local; o servidor fixa `America/Porto_Velho` (`src/lib/mcp/tz.ts`).
+- Depois de gravar algo com data, o servidor refaz os avisos dos próximos 60 dias, como o app faz no aparelho.
+  Gasto e "Paguei" mexem no "hoje tenho" pelo mesmo `adjust_balance`.
+- Testar local: `npx @modelcontextprotocol/inspector` apontando para `http://localhost:3000/mcp`.

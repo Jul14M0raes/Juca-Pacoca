@@ -28,7 +28,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (path === '/login') return;
     supabase.auth.getSession().then(({ data, error }) => {
       if (canEnter(!!data.session, isAuthRetryableFetchError(error), navigator.onLine)) setReady(true);
-      else router.replace('/login');
+      // Vindo da aprovação do conector, volta para lá depois do login.
+      else router.replace(path.startsWith('/oauth') ? `/login?next=${encodeURIComponent(path + window.location.search)}` : '/login');
     });
   }, [path, router]);
 
@@ -39,6 +40,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (ready) syncSoon(); }, [ready]);
 
   if (path === '/login') return <main className="main">{children}</main>;
+  // Tela de aprovação do conector: sem menu, só depois de confirmar a sessão.
+  if (path.startsWith('/oauth')) return <main className="main">{ready ? children : null}</main>;
 
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 

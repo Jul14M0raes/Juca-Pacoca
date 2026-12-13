@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { safeNext } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 // O Supabase exige e-mail; o usuário vira um e-mail interno (julita → julita@juca.app).
@@ -18,7 +19,7 @@ export default function Login() {
     setStatus('sending');
     const { error } = await supabase.auth.signInWithPassword({ email: toEmail(user), password });
     if (error) setStatus('error');
-    else router.replace('/');
+    else router.replace(safeNext(new URLSearchParams(window.location.search).get('next')));
   }
 
   return (
